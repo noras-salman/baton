@@ -250,8 +250,199 @@ function renderListFilters() {
 function ciRunning(p) {
   return p.checks === 'PENDING' || p.checks === 'EXPECTED';
 }
-function runningPill(label) {
-  return h('span', { class: 'pill wait running', title: 'Checks are running' }, h('span', { class: 'ci-spin' }), label);
+function runningPill(label, p) {
+  const pill = p ? ciPill(p, 'pill wait running', label) : h('span', { class: 'pill wait running', title: 'Checks are running' }, label);
+  pill.prepend(h('span', { class: 'ci-spin' }));
+  return pill;
+}
+
+// A CI pill you can click to see every check, what failed, and the failing log.
+function ciPill(p, cls, label) {
+  return h(
+    'button',
+    {
+      class: `${cls} ci-pill`,
+      title: 'Show checks',
+      onclick: (e) => {
+        e.stopPropagation();
+        openChecksPopover(e.currentTarget, p);
+      },
+    },
+    label,
+  );
+}
+
+// ---- popover --------------------------------------------------------------------------
+let popoverEl = null;
+function closePopover() {
+  popoverEl?.remove();
+  popoverEl = null;
+}
+function openPopover(anchor, fill) {
+  closePopover();
+  const pop = h('div', { class: 'popover', role: 'dialog' });
+  document.body.append(pop);
+  popoverEl = pop;
+  let lastRect = anchor.getBoundingClientRect();
+  const place = () => {
+    // The page may re-render under the popover (e.g. comments finish loading); keep the original spot.
+    const r = anchor.isConnected ? anchor.getBoundingClientRect() : lastRect;
+    lastRect = r;
+    const w = Math.min(560, window.innerWidth - 24);
+    pop.style.width = `${w}px`;
+    pop.style.left = `${Math.max(12, Math.min(r.left, window.innerWidth - w - 12))}px`;
+    const below = window.innerHeight - r.bottom - 16;
+    pop.style.maxHeight = `${Math.max(240, Math.max(below, r.top - 16))}px`;
+    if (below >= 260 || below >= r.top) pop.style.top = `${r.bottom + 6}px`;
+    else pop.style.top = `${Math.max(12, r.top - 6 - pop.offsetHeight)}px`;
+  };
+  fill(pop, place);
+  place();
+}
+document.addEventListener('mousedown', (e) => {
+  if (popoverEl && !popoverEl.contains(e.target) && !e.target.closest('.ci-pill')) closePopover();
+});
+document.addEventListener('keydown', (e) => e.key === 'Escape' && closePopover());
+window.addEventListener('resize', closePopover);
+document.addEventListener('scroll', (e) => popoverEl && !popoverEl.contains(e.target) && closePopover(), true);
+
+const checksCache = {}; // url -> { at, data }
+const BUCKET = { fail: ['✗', 'bad', 'Failed'], cancel: ['⊘', 'bad', 'Cancelled'], pending: ['●', 'wait', 'Running'], pass: ['✓', 'ok', 'Passed'], skipping: ['–', '', 'Skipped'] };
+
+function openChecksPopover(anchor, p) {
+  openPopover(anchor, (pop, place) => {
+    const body = h('div', { class: 'pop-body' }, h('div', { class: 'job' }, h('span', { class: 'spinner' }), 'Loading checks…'));
+    pop.append(
+      h(
+        'div',
+        { class: 'pop-head' },
+        h('b', {}, `Checks on #${p.number}`),
+        h('span', { class: 'muted' }, p.title),
+        h('div', { style: 'flex:1' }),
+        h('button', { class: 'btn small ghost', onclick: () => api.openUrl(`${p.url}/checks`) }, 'GitHub ↗'),
+      ),
+      body,
+    );
+    const draw = (data) => {
+      const by = {};
+      for (const c of data.checks) (by[c.bucket] = by[c.bucket] || []).push(c);
+      const n = (b) => (by[b] || []).length;
+      const summary = h(
+        'div',
+        { class: 'pop-summary' },
+        n('fail') ? h('span', { class: 'pill bad' }, `✗ ${n('fail')} failed`) : null,
+        n('cancel') ? h('span', { class: 'pill bad' }, `⊘ ${n('cancel')} cancelled`) : null,
+        n('pending') ? h('span', { class: 'pill wait running' }, h('span', { class: 'ci-spin' }), `${n('pending')} running`) : null,
+        n('pass') ? h('span', { class: 'pill ok' }, `✓ ${n('pass')} passed`) : null,
+        n('skipping') ? h('span', { class: 'pill' }, `${n('skipping')} skipped`) : null,
+      );
+      const row = (c) => {
+        const [icon, cls] = BUCKET[c.bucket] || ['?', ''];
+        const logBox = h('div', { class: 'check-log', hidden: true });
+        const failed = c.bucket === 'fail' || c.bucket === 'cancel';
+        const showLog = async (btn) => {
+          if (!logBox.hidden) {
+            logBox.hidden = true;
+            btn.textContent = 'Show log';
+            return place();
+          }
+          logBox.hidden = false;
+          btn.textContent = 'Hide log';
+          logBox.replaceChildren(h('div', { class: 'job' }, h('span', { class: 'spinner' }), 'Loading the failing step’s log…'));
+          place();
+          const r = await api.checkLog({ repo: data.repo, jobId: c.jobId });
+          if (!r.ok) logBox.replaceChildren(h('div', { class: 'muted' }, r.error));
+          else
+            logBox.replaceChildren(
+              r.data.errors.length ? h('div', { class: 'log-errors' }, r.data.errors.map((e) => h('div', {}, e))) : null,
+              h('pre', { class: 'log-tail' }, r.data.lines.join('\n') || '(empty)'),
+              h('div', { class: 'toggle-hint' }, `Last ${Math.min(80, r.data.total)} of ${r.data.total} lines${r.data.step ? ` from “${r.data.step}”` : ''}.`),
+            );
+          place();
+          const pre = logBox.querySelector('.log-tail');
+          if (pre) pre.scrollTop = pre.scrollHeight;
+        };
+        return h(
+          'div',
+          { class: `check-row ${c.bucket}` },
+          h('span', { class: `check-icon ${cls}` }, c.bucket === 'pending' ? h('span', { class: 'ci-spin' }) : icon),
+          h(
+            'div',
+            { class: 'check-main' },
+            h('div', { class: 'check-name' }, c.name, c.workflow && c.workflow !== c.name ? h('span', { class: 'muted' }, ` · ${c.workflow}`) : null),
+            c.failedSteps?.length ? h('div', { class: 'check-step' }, `Failed step: ${c.failedSteps.join(', ')}`) : null,
+            c.description && failed ? h('div', { class: 'muted check-desc' }, c.description) : null,
+            c.bucket === 'pending' && c.startedAt ? h('div', { class: 'muted check-desc' }, `started ${ago(c.startedAt)}`) : null,
+            failed
+              ? h(
+                  'div',
+                  { class: 'row', style: 'margin-top:6px;gap:6px' },
+                  c.jobId ? h('button', { class: 'btn small', onclick: (e) => showLog(e.currentTarget) }, 'Show log') : null,
+                  c.link ? h('button', { class: 'btn small ghost', onclick: () => api.openUrl(c.link) }, 'Details ↗') : null,
+                  c.runId
+                    ? h(
+                        'button',
+                        {
+                          class: 'btn small ghost',
+                          title: 'Re-run the failed jobs of this workflow run',
+                          onclick: async (e) => {
+                            const b = e.currentTarget;
+                            b.disabled = true;
+                            b.textContent = 'Re-running…';
+                            const r = await api.rerunFailed({ repo: data.repo, runId: c.runId });
+                            b.textContent = r.ok ? '✓ Re-run started' : 'Re-run failed';
+                            if (!r.ok) toast(r.error);
+                            delete checksCache[p.url];
+                          },
+                        },
+                        '↻ Re-run failed jobs',
+                      )
+                    : null,
+                )
+              : null,
+            failed ? logBox : null,
+          ),
+          !failed && c.link ? openButton(c.link) : null,
+        );
+      };
+      const important = [...(by.fail || []), ...(by.cancel || []), ...(by.pending || [])];
+      const rest = [...(by.pass || []), ...(by.skipping || [])];
+      const restBox = h('div', { class: 'check-rest', hidden: important.length > 0 }, rest.map(row));
+      body.replaceChildren(
+        summary,
+        important.map(row),
+        rest.length && important.length
+          ? h(
+              'button',
+              {
+                class: 'link-btn',
+                style: 'margin-top:6px',
+                onclick: (e) => {
+                  restBox.hidden = !restBox.hidden;
+                  e.currentTarget.textContent = restBox.hidden ? `Show ${rest.length} passed and skipped` : 'Hide passed and skipped';
+                  place();
+                },
+              },
+              `Show ${rest.length} passed and skipped`,
+            )
+          : null,
+        restBox,
+        !data.checks.length ? h('div', { class: 'muted' }, 'No checks reported for the latest commit.') : null,
+      );
+      place();
+    };
+    const cached = checksCache[p.url];
+    if (cached && Date.now() - cached.at < 60 * 1000) return draw(cached.data);
+    api.prChecks(p.url).then((r) => {
+      if (!popoverEl || !popoverEl.contains(body)) return;
+      if (!r.ok) {
+        body.replaceChildren(h('div', { class: 'muted' }, `Couldn’t load checks: ${r.error}`));
+        return place();
+      }
+      checksCache[p.url] = { at: Date.now(), data: r.data };
+      draw(r.data);
+    });
+  });
 }
 
 // ---- pills ----------------------------------------------------------------
@@ -264,9 +455,9 @@ function prStatusPills(p, { compact } = {}) {
   if (!p) return [h('span', { class: 'pill' }, state.prs ? 'merged or closed' : 'loading…')];
   const out = [];
   if (p.draft) out.push(h('span', { class: 'pill' }, 'draft'));
-  if (p.checks === 'SUCCESS') out.push(h('span', { class: 'pill ok' }, compact ? '✓ CI' : '✓ checks passing'));
-  else if (p.checks === 'FAILURE' || p.checks === 'ERROR') out.push(h('span', { class: 'pill bad' }, compact ? '✗ CI' : '✗ checks failing'));
-  else if (ciRunning(p)) out.push(runningPill(compact ? 'CI' : 'checks running'));
+  if (p.checks === 'SUCCESS') out.push(ciPill(p, 'pill ok', compact ? '✓ CI' : '✓ checks passing'));
+  else if (p.checks === 'FAILURE' || p.checks === 'ERROR') out.push(ciPill(p, 'pill bad', compact ? '✗ CI' : '✗ checks failing'));
+  else if (ciRunning(p)) out.push(runningPill(compact ? 'CI' : 'checks running', p));
   if (p.reviewDecision === 'APPROVED') out.push(h('span', { class: 'pill ok' }, 'approved'));
   else if (p.reviewDecision === 'CHANGES_REQUESTED') out.push(h('span', { class: 'pill bad' }, 'changes requested'));
   else if (p.reviewDecision === 'REVIEW_REQUIRED' && !compact) out.push(h('span', { class: 'pill' }, 'review required'));
@@ -1346,15 +1537,68 @@ function commentBody(text) {
   ];
 }
 
-function cHead(c, verb) {
+// Avatar: initials on a colour derived from the login, so the same person always looks the same.
+function avatar(login, small) {
+  const name = String(login || '?').replace(/\[bot\]$/, '');
+  let hash = 0;
+  for (const ch of name) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
+  return h('span', { class: `avatar ${small ? 'sm' : ''}`, style: `background:hsl(${hash % 360} 45% 38%)`, title: `@${name}` }, name.slice(0, 2).toUpperCase());
+}
+
+// [verb, pill class, pill text]: approvals and change requests get a badge; plain reviews just say "reviewed".
+const REVIEW_BADGE = {
+  APPROVED: ['', 'ok', '✓ Approved'],
+  CHANGES_REQUESTED: ['', 'bad', 'Changes requested'],
+  COMMENTED: ['reviewed', '', ''],
+  DISMISSED: ['', '', 'Review dismissed'],
+};
+
+function entryHead(c, verb, badge) {
   return h(
     'div',
     { class: 'comment-head' },
     h('b', {}, `@${c.login || c.author}`),
-    c.bot ? h('span', { class: 'pill', style: 'margin-left:6px' }, 'bot') : null,
-    h('span', { class: 'muted' }, ` ${verb} · ${ago(c.at)}`),
+    c.bot ? h('span', { class: 'pill tiny' }, 'bot') : null,
+    badge ? h('span', { class: `pill tiny ${badge[1]}` }, badge[2]) : null,
+    h('span', { class: 'muted' }, verb ? `${verb} · ${ago(c.at)}` : ago(c.at)),
     h('div', { style: 'flex:1' }),
     c.url ? openButton(c.url) : null,
+  );
+}
+
+// One timeline entry: avatar on the rail, content to the right.
+function tlEntry(kind, who, ...content) {
+  return h('div', { class: `tl-entry ${kind}` }, avatar(who), h('div', { class: 'tl-main' }, content));
+}
+
+function threadEntry(t) {
+  const [root, ...replies] = t.comments;
+  if (!root) return null;
+  return tlEntry(
+    'tl-thread',
+    root.login,
+    h(
+      'div',
+      { class: `thread-box ${t.resolved ? 'resolved' : ''}` },
+      h(
+        'div',
+        { class: 'thread-head' },
+        h('span', { class: 'file-icon' }, '▤'),
+        h('span', { class: 'mono path' }, `${t.path}${t.line ? `:${t.line}` : ''}`),
+        t.resolved ? h('span', { class: 'pill tiny ok' }, 'resolved') : h('span', { class: 'pill tiny wait' }, 'unresolved'),
+        t.outdated ? h('span', { class: 'pill tiny' }, 'outdated') : null,
+        h('div', { style: 'flex:1' }),
+        replies.length ? h('span', { class: 'muted' }, `${replies.length} repl${replies.length > 1 ? 'ies' : 'y'}`) : null,
+      ),
+      h('div', { class: 'thread-root' }, entryHead(root, 'commented'), commentBody(root.body)),
+      replies.length
+        ? h(
+            'div',
+            { class: 'replies' },
+            replies.map((r) => h('div', { class: 'reply' }, avatar(r.login, true), h('div', { class: 'reply-main' }, entryHead(r, 'replied'), commentBody(r.body)))),
+          )
+        : null,
+    ),
   );
 }
 
@@ -1371,27 +1615,15 @@ function conversationCard(p) {
 
   const unresolved = d.threads.filter((t) => !t.resolved);
   const items = [];
-  if (filter === 'all' && d.description.body) items.push({ at: d.description.at, node: h('div', { class: 'comment' }, cHead({ login: d.description.author, at: d.description.at }, 'opened this PR'), commentBody(d.description.body)) });
-  if (filter !== 'reviews')
-    for (const t of filter === 'unresolved' ? unresolved : d.threads) {
-      items.push({
-        at: t.comments[0]?.at || '',
-        node: h(
-          'div',
-          { class: `thread ${t.resolved ? 'resolved' : ''}` },
-          h(
-            'div',
-            { class: 'thread-head' },
-            h('span', { class: 'mono' }, `${t.path}${t.line ? `:${t.line}` : ''}`),
-            t.resolved ? h('span', { class: 'pill ok' }, 'resolved') : h('span', { class: 'pill wait' }, 'unresolved'),
-            t.outdated ? h('span', { class: 'pill' }, 'outdated') : null,
-          ),
-          t.comments.map((x, i) => h('div', { class: 'comment' }, cHead(x, i ? 'replied' : 'commented'), commentBody(x.body))),
-        ),
-      });
+  if (filter === 'all' && d.description.body)
+    items.push({ at: d.description.at, node: tlEntry('opened', d.description.author, entryHead({ login: d.description.author, at: d.description.at }, 'opened this pull request'), commentBody(d.description.body)) });
+  if (filter !== 'reviews') for (const t of filter === 'unresolved' ? unresolved : d.threads) items.push({ at: t.comments[0]?.at || '', node: threadEntry(t) });
+  if (filter !== 'unresolved')
+    for (const r of d.reviews) {
+      const b = REVIEW_BADGE[r.state] || REVIEW_BADGE.COMMENTED;
+      items.push({ at: r.at, node: tlEntry(`review ${r.state.toLowerCase()}`, r.login, entryHead(r, b[0], b[2] ? b : null), commentBody(r.body)) });
     }
-  if (filter !== 'unresolved') for (const r of d.reviews) items.push({ at: r.at, node: h('div', { class: `comment review ${r.state.toLowerCase()}` }, cHead(r, REVIEW_VERB[r.state] || 'reviewed'), commentBody(r.body)) });
-  if (filter === 'all') for (const x of d.comments) items.push({ at: x.at, node: h('div', { class: 'comment' }, cHead(x, 'commented'), commentBody(x.body)) });
+  if (filter === 'all') for (const x of d.comments) items.push({ at: x.at, node: tlEntry('comment', x.login, entryHead(x, 'commented'), commentBody(x.body)) });
   items.sort((a, b) => String(a.at).localeCompare(String(b.at)));
 
   const tab = (v, label, n) => h('button', { class: filter === v ? 'on' : '', onclick: () => setFilter(v) }, label, n !== undefined ? h('span', { class: `tab-badge ${n ? (v === 'unresolved' ? 'red' : 'accent') : 'zero'}` }, n) : null);
@@ -1399,7 +1631,7 @@ function conversationCard(p) {
     'Conversation',
     [h('button', { class: 'btn small ghost', title: 'Reload comments', onclick: () => ensureConvo(p.url, true) }, c.loading ? 'Loading…' : '↻')],
     h('div', { class: 'seg filters', style: 'margin-bottom:10px' }, tab('all', 'All'), tab('unresolved', 'Unresolved', unresolved.length), tab('reviews', 'Reviews', d.reviews.length)),
-    items.length ? items.map((i) => i.node) : h('div', { class: 'muted' }, filter === 'unresolved' ? 'No unresolved threads.' : 'No comments yet.'),
+    items.length ? h('div', { class: 'timeline' }, items.map((i) => i.node)) : h('div', { class: 'muted' }, filter === 'unresolved' ? 'No unresolved threads.' : 'No comments yet.'),
   );
 }
 

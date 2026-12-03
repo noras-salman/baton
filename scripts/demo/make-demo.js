@@ -164,7 +164,7 @@ const mine = [
   base({ number: 143, title: 'Checkout v2 [3/3]: Show a receipt after checkout', branch: 'checkout/3-receipts', base: 'checkout/2-form', updatedAt: ago(9), reviewDecision: 'REVIEW_REQUIRED', additions: 198, deletions: 6 }),
   base({ number: 138, title: 'Fix the flaky invoice export test', branch: 'fix/invoice-export-flake', base: 'main', updatedAt: ago(30), additions: 12, deletions: 3 }),
   base({ number: 140, title: 'Cache exchange rates for an hour', branch: 'perf/cache-fx-rates', base: 'main', updatedAt: ago(12), checks: 'PENDING', reviewDecision: 'REVIEW_REQUIRED', additions: 88, deletions: 9 }),
-  base({ number: 133, title: 'Upgrade the API to Node 22', branch: 'chore/node-22', base: 'main', updatedAt: ago(60 * 30), draft: true, reviewDecision: 'REVIEW_REQUIRED', mergeable: 'CONFLICTING', additions: 54, deletions: 47 }),
+  base({ number: 133, title: 'Upgrade the API to Node 22', branch: 'chore/node-22', base: 'main', updatedAt: ago(60 * 30), checks: 'FAILURE', reviewDecision: 'REVIEW_REQUIRED', additions: 54, deletions: 47 }),
 ];
 const review = [
   base({ number: 145, author: 'maya', title: 'Search [1/2]: Index products by SKU and title', branch: 'search/1-index', base: 'main', updatedAt: ago(20), reviewDecision: 'REVIEW_REQUIRED' }),
@@ -204,6 +204,62 @@ fs.writeFileSync(
           ],
         },
         { id: 't2', resolved: true, outdated: false, path: 'src/checkout/CheckoutForm.tsx', line: 88, comments: [{ id: 'c3', login: 'devon', bot: false, at: ago(60 * 4), url: pr(142), body: 'Nit: disable the button while the intent is being created.' }] },
+      ],
+    },
+  }),
+);
+
+// ---- CI checks (served in offline mode) -------------------------------------------------
+const run = (n, job) => `https://github.com/${REPO}/actions/runs/${n}/job/${job}`;
+const check = (name, bucket, extra = {}) => ({ name, workflow: 'CI', bucket, state: bucket.toUpperCase(), description: '', startedAt: ago(14), completedAt: ago(9), ...extra });
+fs.writeFileSync(
+  path.join(batonDir, 'demo-checks.json'),
+  JSON.stringify({
+    [pr(133)]: {
+      url: pr(133),
+      repo: REPO,
+      checks: [
+        check('Unit tests', 'fail', { link: run(9182, 77341), runId: '9182', jobId: '77341', failedSteps: ['Run unit tests'] }),
+        check('Lint', 'pass', { link: run(9182, 77339) }),
+        check('Type check', 'pass', { link: run(9182, 77340) }),
+        check('Build API image', 'pass', { link: run(9182, 77342) }),
+        check('Deploy preview', 'skipping', { link: run(9182, 77343) }),
+      ],
+    },
+    [pr(142)]: {
+      url: pr(142),
+      repo: REPO,
+      checks: [
+        check('Unit tests', 'pending', { link: run(9190, 77360), startedAt: ago(3) }),
+        check('E2E checkout', 'pending', { link: run(9190, 77361), startedAt: ago(3) }),
+        check('Lint', 'pass', { link: run(9190, 77358) }),
+        check('Type check', 'pass', { link: run(9190, 77359) }),
+      ],
+    },
+    log: {
+      step: 'Run unit tests',
+      total: 214,
+      errors: ['src/invoices/export.test.ts › exports invoices in creation order', 'Expected 12 rows, received 11'],
+      lines: [
+        ' RUN  v3.2.4 /home/runner/work/rocket/rocket',
+        '',
+        ' ✓ src/fx/rates.test.ts (6 tests) 41ms',
+        ' ✓ src/checkout/intents.test.ts (14 tests) 212ms',
+        ' ✗ src/invoices/export.test.ts (5 tests | 1 failed) 88ms',
+        '   ✗ exports invoices in creation order',
+        '     → Expected 12 rows, received 11',
+        '',
+        ' FAIL  src/invoices/export.test.ts > exports invoices in creation order',
+        'AssertionError: expected [ …(11) ] to have a length of 12 but got 11',
+        '  ❯ src/invoices/export.test.ts:58:24',
+        '     56|   const csv = await exportInvoices({ from: "2026-01-01" })',
+        '     57|   const rows = parse(csv)',
+        '     58|   expect(rows).toHaveLength(12)',
+        '       |                ^',
+        '',
+        ' Test Files  1 failed | 41 passed (42)',
+        '      Tests  1 failed | 318 passed (319)',
+        'Error: Process completed with exit code 1.',
       ],
     },
   }),

@@ -527,6 +527,32 @@ ipcMain.handle('github:merge', async (_e, opts) => {
     return { ok: false, error: e.message };
   }
 });
+const offlineChecks = (url) => readJSON(path.join(store.DATA_DIR, 'demo-checks.json'), {})[url];
+ipcMain.handle('github:checks', async (_e, url) => {
+  if (OFFLINE) return offlineChecks(url) ? { ok: true, data: offlineChecks(url) } : { ok: false, error: 'offline' };
+  try {
+    return { ok: true, data: await github.fetchPRChecks(url) };
+  } catch (e) {
+    return { ok: false, error: e.message };
+  }
+});
+ipcMain.handle('github:checkLog', async (_e, { repo, jobId }) => {
+  if (OFFLINE) return { ok: true, data: readJSON(path.join(store.DATA_DIR, 'demo-checks.json'), {}).log || { lines: [], total: 0 } };
+  try {
+    return { ok: true, data: await github.fetchCheckLog(repo, jobId) };
+  } catch (e) {
+    return { ok: false, error: e.message };
+  }
+});
+ipcMain.handle('github:rerunFailed', async (_e, { repo, runId }) => {
+  try {
+    await github.rerunFailed(repo, runId);
+    setTimeout(pollPRs, 5000);
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: e.message };
+  }
+});
 ipcMain.handle('github:approve', async (_e, { url, body }) => {
   try {
     await github.approvePR(url, body);
