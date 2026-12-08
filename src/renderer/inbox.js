@@ -38,15 +38,28 @@ function slackHeadActions() {
   ];
 }
 
+const hourLabel = (h) => `${String(h).padStart(2, '0')}:00`;
+const hoursLabel = (st) => `${hourLabel(st.fromHour)}–${hourLabel(st.toHour)}${st.weekdaysOnly ? ', weekdays' : ''}`;
+function whenLabel(iso) {
+  const d = new Date(iso);
+  const today = new Date();
+  const tomorrow = new Date(today.getTime() + 86400000);
+  const t = d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+  if (d.toDateString() === today.toDateString()) return `at ${t}`;
+  if (d.toDateString() === tomorrow.toDateString()) return `tomorrow at ${t}`;
+  return `${d.toLocaleDateString(undefined, { weekday: 'long' })} at ${t}`;
+}
+
 function slackStatusLine(s) {
   const bits = [];
   if (s.running) bits.push('Checking Slack now…');
   else if (s.lastRunAt) bits.push(`Checked ${ago(s.lastRunAt)}`);
-  if (s.settings.enabled && s.nextRunAt && !s.running) {
+  if (s.settings.enabled && s.inHours && s.nextRunAt && !s.running) {
     const mins = Math.max(0, Math.round((new Date(s.nextRunAt) - Date.now()) / 60000));
     bits.push(mins ? `next check in ${mins} min` : 'next check soon');
   }
   if (!s.settings.enabled) bits.push('automatic checks are off');
+  else if (!s.inHours) bits.push(`paused outside your hours (${hoursLabel(s.settings)})${s.nextOpen ? `, resumes ${whenLabel(s.nextOpen)}` : ''}`);
   if (s.lastCost) bits.push(`last check ≈ $${s.lastCost.toFixed(2)}`);
   return h('div', { class: `slack-status ${s.lastError ? 'err' : ''}` }, s.lastError ? `Last check failed: ${s.lastError}` : bits.join(' · '));
 }
@@ -186,6 +199,13 @@ function fillNotes(text) {
 }
 
 // ---- Settings card -----------------------------------------------------------------------
+function hourSelect(value, disabled, onPick) {
+  return h(
+    'select',
+    { class: 'inline-select', disabled: disabled ? true : null, onchange: (e) => onPick(Number(e.target.value)) },
+    Array.from({ length: 24 }, (_, hr) => h('option', { value: hr, selected: value === hr ? true : null }, hourLabel(hr))),
+  );
+}
 function slackSettingsCard() {
   const s = state.slack;
   const box = h('div', { class: 'card', id: 'set-slack' }, h('h3', {}, 'Slack inbox'));
@@ -238,6 +258,28 @@ function slackSettingsCard() {
       h('input', { type: 'checkbox', checked: s.settings.onlyWhenActive ? true : null, onchange: (e) => set({ onlyWhenActive: e.target.checked }) }),
       h('span', {}, h('span', { class: 'toggle-label' }, 'Skip checks while I’m away'), h('span', { class: 'toggle-hint' }, 'No checks after 20 minutes without keyboard or mouse activity')),
     ),
+    h(
+      'label',
+      { class: 'toggle row-toggle' },
+      h('input', { type: 'checkbox', checked: s.settings.useHours ? true : null, onchange: (e) => set({ useHours: e.target.checked }) }),
+      h('span', {}, h('span', { class: 'toggle-label' }, 'Only check during my working hours'), h('span', { class: 'toggle-hint' }, 'Outside these hours automatic checks pause; Refresh still works.')),
+    ),
+    h(
+      'div',
+      { class: 'row hours-row', style: s.settings.useHours ? '' : 'opacity:.5' },
+      h('span', { class: 'toggle-label' }, 'From'),
+      hourSelect(s.settings.fromHour, !s.settings.useHours, (v) => set({ fromHour: v })),
+      h('span', { class: 'toggle-label' }, 'to'),
+      hourSelect(s.settings.toHour, !s.settings.useHours, (v) => set({ toHour: v })),
+      h(
+        'label',
+        { class: 'toggle', style: 'margin-left:12px' },
+        h('input', { type: 'checkbox', checked: s.settings.weekdaysOnly ? true : null, disabled: s.settings.useHours ? null : true, onchange: (e) => set({ weekdaysOnly: e.target.checked }) }),
+        'Weekdays only',
+      ),
+    ),
+    s.settings.useHours && s.settings.fromHour > s.settings.toHour ? h('div', { class: 'toggle-hint', style: 'margin-left:24px' }, `Runs overnight: ${hoursLabel(s.settings)}.`) : null,
+    s.settings.useHours && s.settings.fromHour === s.settings.toHour ? h('div', { class: 'toggle-hint', style: 'margin-left:24px' }, 'Same start and end hour means all day.') : null,
     h('div', { class: 'toggle-hint', style: 'margin-top:8px' }, 'Each check uses some of your Claude usage (roughly $0.05–0.40 at API prices, depending on how busy Slack is). Turn on “A Slack message needs my reply” under Notifications to get a banner.'),
   );
   return box;

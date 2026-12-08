@@ -683,7 +683,29 @@ app.on('before-quit', () => {
 });
 
 // ---- Slack attention inbox ---------------------------------------------------------------
-const SLACK_DEFAULTS = { enabled: true, intervalMin: 15, model: 'sonnet', onlyWhenActive: true };
+const SLACK_DEFAULTS = { enabled: true, intervalMin: 15, model: 'sonnet', onlyWhenActive: true, useHours: true, fromHour: 9, toHour: 18, weekdaysOnly: false };
+
+// Active hours: checks only run between fromHour and toHour (local time); ranges can cross
+// midnight (e.g. 22 → 6). Returns whether `date` is inside, and when the window next opens.
+function slackSchedule(s, date = new Date()) {
+  if (!s.useHours) return { inHours: true, nextOpen: null };
+  const okDay = (d) => !s.weekdaysOnly || (d.getDay() !== 0 && d.getDay() !== 6);
+  const inWindow = (d) => {
+    const h = d.getHours();
+    const inRange = s.fromHour === s.toHour ? true : s.fromHour < s.toHour ? h >= s.fromHour && h < s.toHour : h >= s.fromHour || h < s.toHour;
+    // For overnight windows the early-morning part belongs to the previous day's window.
+    const dayOfWindow = s.fromHour > s.toHour && h < s.toHour ? new Date(d.getTime() - 86400000) : d;
+    return inRange && okDay(dayOfWindow);
+  };
+  if (inWindow(date)) return { inHours: true, nextOpen: null };
+  const next = new Date(date);
+  next.setMinutes(0, 0, 0);
+  for (let i = 0; i < 24 * 8; i++) {
+    next.setHours(next.getHours() + 1);
+    if (inWindow(next)) return { inHours: false, nextOpen: next.toISOString() };
+  }
+  return { inHours: false, nextOpen: null };
+}
 const slackSettings = () => ({ ...SLACK_DEFAULTS, ...(settings().slack || {}) });
 const slackState = { checked: false, available: false, server: null, state: 'unknown', running: false, checkedAt: null };
 
@@ -692,7 +714,8 @@ function slackView() {
   const items = Object.values(data.items).sort((a, b) => String(b.ts).localeCompare(String(a.ts)));
   const s = slackSettings();
   const next = data.lastRunAt ? new Date(new Date(data.lastRunAt).getTime() + s.intervalMin * 60000).toISOString() : null;
-  return { ...slackState, settings: s, items, lastRunAt: data.lastRunAt, lastError: data.lastError, lastCost: data.lastCost, nextRunAt: next };
+  const sched = slackSchedule(s);
+  return { ...slackState, settings: s, items, lastRunAt: data.lastRunAt, lastError: data.lastError, lastCost: data.lastCost, nextRunAt: sched.inHours ? next : sched.nextOpen, inHours: sched.inHours, nextOpen: sched.nextOpen };
 }
 const slackChanged = () => {
   send('slack:updated');
@@ -740,7 +763,7 @@ function slackTick() {
   const due = !data.lastRunAt || Date.now() - new Date(data.lastRunAt).getTime() >= s.intervalMin * 60000;
   // Don't spend usage while you're away from the computer.
   const idle = s.onlyWhenActive && powerMonitor.getSystemIdleTime() > 20 * 60;
-  if (due && !idle) slackRun(false);
+  if (due && !idle && slackSchedule(s).inHours) slackRun(false);
 }
 
 ipcMain.handle('slack:get', () => slackView());
@@ -845,6 +868,12 @@ app.whenReady().then(() => {
   // Slack inbox: find out whether Claude Code can reach Slack, then check on a schedule.
   setTimeout(() => slackDetect().then(slackTick), 8000);
   setInterval(slackTick, 60 * 1000);
+  let lastInHours = null;
+  setInterval(() => {
+    const now = slackSchedule(slackSettings()).inHours;
+    if (lastInHours !== null && now !== lastInHours) slackChanged();
+    lastInHours = now;
+  }, 60 * 1000);
   setInterval(() => slackState.checked && !slackState.running && slackDetect(), 6 * 3600 * 1000);
   app.on('activate', showWindow);
   app.on('browser-window-focus', updateBadge);

@@ -512,3 +512,6 @@ button.ci-pill:hover { filter: brightness(1.25); text-decoration: underline; tex
 .slack-msg .md { color: #d5d9e2; }
 
 .live-meta .pill.mono { max-width: 46%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; text-align: left; }
+
+.hours-row { gap: 8px; margin: 2px 0 6px 24px; }
+.hours-row .inline-select { margin-left: 0; }
