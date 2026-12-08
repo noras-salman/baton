@@ -105,7 +105,7 @@ function liveDetail() {
       state.liveTodos[run.id] = snap.todos;
       if (state.view === 'live' && state.selected === run.id) render();
     });
-    return h('div', { class: 'live' }, h('div', { class: 'job', style: 'padding:24px' }, h('span', { class: 'spinner' }), 'Loading session…'));
+    return h('div', { class: 'live-view' }, h('div', { class: 'job', style: 'padding:24px' }, h('span', { class: 'spinner' }), 'Loading session…'));
   }
 
   const feed = h('div', { class: 'live-feed' });
@@ -129,7 +129,7 @@ function liveDetail() {
   const plan = h('div', { class: 'live-plan' });
   const head = h('div', { class: 'live-head' });
   const composer = liveComposer(run);
-  const wrap = h('div', { class: 'live' }, head, plan, feed, composer.el);
+  const wrap = h('div', { class: 'live-view' }, head, plan, feed, composer.el);
   liveUI = { runId: run.id, feed, working, plan, head, composer };
   drawLiveHead(run);
   drawPlan(run.id);
