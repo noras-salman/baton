@@ -38,9 +38,23 @@ contextBridge.exposeInMainWorld('api', {
   hooksStatus: invoke('hooks:status'),
   installHooks: invoke('hooks:install'),
   uninstallHooks: invoke('hooks:uninstall'),
+  liveList: invoke('live:list'),
+  liveGet: invoke('live:get'),
+  liveStart: invoke('live:start'),
+  liveSend: invoke('live:send'),
+  liveInterrupt: invoke('live:interrupt'),
+  livePermission: invoke('live:permission'),
+  liveMode: invoke('live:mode'),
+  liveClose: invoke('live:close'),
+  liveRemove: invoke('live:remove'),
+  slackGet: invoke('slack:get'),
+  slackRefresh: invoke('slack:refresh'),
+  slackDetect: invoke('slack:detect'),
+  slackSettings: invoke('slack:settings'),
+  slackItem: invoke('slack:item'),
   skillStatus: invoke('skill:status'),
   installSkill: invoke('skill:install'),
   on: (channel, fn) => {
-    if (['tasks:changed', 'sessions:changed', 'prs:updated', 'prs:focus', 'notifications:changed', 'notifications:focus', 'settings:changed', 'claude:jobs'].includes(channel)) ipcRenderer.on(channel, (_e, payload) => fn(payload));
+    if (['tasks:changed', 'sessions:changed', 'prs:updated', 'prs:focus', 'notifications:changed', 'notifications:focus', 'settings:changed', 'claude:jobs', 'live:item', 'live:summary', 'live:todos', 'live:focus', 'slack:updated'].includes(channel)) ipcRenderer.on(channel, (_e, payload) => fn(payload));
   },
 });

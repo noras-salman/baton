@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, clipboard, shell, dialog, Notification } = require('electron');
+const { app, BrowserWindow, ipcMain, clipboard, shell, dialog, Notification, powerMonitor } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const { execFile } = require('child_process');
@@ -9,6 +9,9 @@ const github = require('../lib/github');
 const prs = require('../lib/prs');
 const notifications = require('../lib/notifications');
 const hooks = require('../lib/hooks');
+const { LiveSession } = require('../lib/live');
+const slack = require('../lib/slack');
+const { claudeBin, claudeEnv } = require('../lib/claudecli');
 
 let win;
 
@@ -253,7 +256,7 @@ function send(channel, payload) {
 
 // ---- notification history + Dock badge ----
 function updateBadge() {
-  const n = prefs().dockBadge ? notifications.unreadCount() : 0;
+  const n = prefs().dockBadge ? notifications.unreadCount() : 0; // Slack items arrive as notifications too
   if (app.dock) app.dock.setBadge(n ? String(n > 99 ? '99+' : n) : '');
   else app.setBadgeCount(n); // Linux (Unity launchers); no-op where unsupported
 }
@@ -295,7 +298,7 @@ function notify(entry) {
     forget();
     notifications.setRead([entry.id]);
     notificationsChanged();
-    whenUiReady(() => send('notifications:focus', entry.id));
+    whenUiReady(() => (entry.liveRunId && liveRuns.has(entry.liveRunId) ? send('live:focus', entry.liveRunId) : send('notifications:focus', entry.id)));
   });
   note.on('close', forget);
   note.show();
@@ -319,6 +322,7 @@ function checkSessions() {
   const live = sessions.liveSessions();
   const minSeconds = prefs().sessionMinSeconds;
   for (const [id, cur] of live) {
+    if (liveSessionIds().has(id)) continue; // Baton reports its own sessions itself
     const since = cur.statusUpdatedAt || Date.now();
     const prev = sessionSeen.get(id);
     sessionSeen.set(id, { status: cur.status, since });
@@ -382,6 +386,7 @@ function drainInbox() {
   const notes = [];
   for (const ev of events) {
     if (now - new Date(ev.at).getTime() > 10 * 60 * 1000) continue; // stale (Baton wasn't running)
+    if (liveSessionIds().has(ev.sessionId)) continue; // already shown in Baton's live view
     const key = `${ev.sessionId}|${ev.reason}|${ev.body}`;
     if (now - (lastAttention.get(key) || 0) < 60 * 1000) continue;
     lastAttention.set(key, now);
@@ -446,17 +451,6 @@ ipcMain.handle('github:conversation', async (_e, url) => {
 const { spawn } = require('child_process');
 const claudeJobs = new Map(); // sessionId -> { startedAt, message }
 
-function claudeBin() {
-  const home = require('os').homedir();
-  const candidates = IS_WIN
-    ? [path.join(home, '.local', 'bin', 'claude.exe'), path.join(process.env.LOCALAPPDATA || '', 'Programs', 'claude', 'claude.exe')]
-    : [path.join(home, '.local/bin/claude'), '/opt/homebrew/bin/claude', '/usr/local/bin/claude', '/usr/bin/claude', path.join(home, '.claude/local/claude')];
-  for (const p of candidates) {
-    if (fs.existsSync(p)) return p;
-  }
-  return 'claude';
-}
-
 ipcMain.handle('claude:jobs', () => Object.fromEntries(claudeJobs));
 ipcMain.handle('claude:send', async (_e, { sessionId, message, mode }) => {
   if (!/^[0-9a-f-]{36}$/i.test(sessionId)) throw new Error('Invalid session id');
@@ -478,7 +472,7 @@ ipcMain.handle('claude:send', async (_e, { sessionId, message, mode }) => {
   const entrypoint = sessions.originalEntrypoint(s.file) || 'cli';
   const child = spawn(claudeBin(), args, {
     cwd: s.cwd || require('os').homedir(),
-    env: { ...process.env, CLAUDE_CODE_ENTRYPOINT: entrypoint },
+    env: claudeEnv({ CLAUDE_CODE_ENTRYPOINT: entrypoint }),
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   claudeJobs.set(sessionId, { startedAt: new Date().toISOString(), message: message.slice(0, 300) });
@@ -594,6 +588,177 @@ ipcMain.handle('github:refresh', async () => {
   return prError ? { error: prError, data: prData } : { data: prData };
 });
 
+// ---- Live sessions: Claude Code driven from Baton --------------------------------------
+const liveRuns = new Map(); // runId -> LiveSession
+const liveSessionIds = () => new Set([...liveRuns.values()].map((r) => r.sessionId));
+const summary = (r) => {
+  const { items, ...rest } = r.snapshot();
+  const last = [...items].reverse().find((i) => i.type === 'text' || i.type === 'user');
+  return { ...rest, preview: last ? last.text.replace(/\s+/g, ' ').slice(0, 140) : '' };
+};
+const userLooking = () => Boolean(win && !win.isDestroyed() && win.isFocused());
+
+function attachRun(run) {
+  let turnStart = 0;
+  const pushSummary = () => send('live:summary', summary(run));
+  run.on('item', (item) => send('live:item', { runId: run.id, item }));
+  run.on('status', (status) => {
+    if (status === 'working' && !turnStart) turnStart = Date.now();
+    pushSummary();
+  });
+  run.on('meta', pushSummary);
+  run.on('todos', () => send('live:todos', { runId: run.id, todos: run.todos }));
+  run.on('permission', (req) => {
+    pushSummary();
+    if (userLooking()) return;
+    const what = req.tool_name === 'AskUserQuestion' ? 'question' : req.tool_name === 'ExitPlanMode' ? 'plan' : 'permission';
+    const head = { permission: 'Claude needs permission', question: 'Claude has a question', plan: 'Claude has a plan to approve' }[what];
+    deliver([{ kind: 'attention', reason: what, sessionId: run.sessionId, liveRunId: run.id, cwd: run.cwd, title: `${head}: ${run.title()}`, body: snip(req.description || req.input?.command || req.input?.questions?.[0]?.question || req.tool_name) }]);
+  });
+  run.on('turn', (ev) => {
+    const ranFor = turnStart ? (Date.now() - turnStart) / 1000 : 0;
+    turnStart = 0;
+    pushSummary();
+    if (userLooking() || ranFor < prefs().sessionMinSeconds) return;
+    deliver([{ kind: 'session', sessionId: run.sessionId, liveRunId: run.id, cwd: run.cwd, ranFor, title: `Claude finished: ${run.title()}`, body: snip(ev.result) || 'Done. Waiting for you.' }]);
+  });
+  run.on('exit', pushSummary);
+}
+
+ipcMain.handle('live:list', () => [...liveRuns.values()].map(summary));
+ipcMain.handle('live:get', (_e, id) => liveRuns.get(id)?.snapshot() || null);
+ipcMain.handle('live:start', (_e, opts) => {
+  const { cwd, prompt, mode, model, resumeId, taskId, name } = opts || {};
+  if (!cwd || !fs.existsSync(cwd)) throw new Error(`Folder not found: ${cwd}`);
+  let history = [];
+  let entrypoint = 'cli';
+  if (resumeId) {
+    const existing = [...liveRuns.values()].find((r) => r.sessionId === resumeId && r.status !== 'ended');
+    if (existing) return summary(existing);
+    const s = sessions.getSession(resumeId);
+    if (s?.live) throw new Error(`This session is still open in ${s.live.entrypoint === 'claude-vscode' ? 'VS Code' : 'a terminal'}. Close it there first, so two apps don’t drive one session.`);
+    history = (s?.recent || []).slice(-6);
+    entrypoint = (s && sessions.originalEntrypoint(s.file)) || 'cli';
+  }
+  const run = new LiveSession({ cwd, resumeId, mode, model, name, taskId, history, entrypoint });
+  liveRuns.set(run.id, run);
+  attachRun(run);
+  run.start();
+  if (prompt && prompt.trim()) run.send(prompt);
+  return summary(run);
+});
+const withRun = (id) => {
+  const r = liveRuns.get(id);
+  if (!r) throw new Error('That session is no longer open in Baton.');
+  return r;
+};
+ipcMain.handle('live:send', (_e, { id, text }) => {
+  const r = withRun(id);
+  if (r.status === 'ended') {
+    // Restart the same Claude session and continue it.
+    const again = new LiveSession({ cwd: r.cwd, resumeId: r.sessionId, mode: r.mode, model: r.model, name: r.name, taskId: r.taskId, entrypoint: r.entrypoint });
+    again.id = r.id;
+    again.items = r.items;
+    again.todos = r.todos;
+    liveRuns.set(r.id, again);
+    attachRun(again);
+    again.start();
+    again.send(text);
+    return summary(again);
+  }
+  r.send(text);
+  return summary(r);
+});
+ipcMain.handle('live:interrupt', (_e, id) => withRun(id).interrupt());
+ipcMain.handle('live:permission', (_e, { id, requestId, decision }) => withRun(id).answerPermission(requestId, decision));
+ipcMain.handle('live:mode', (_e, { id, mode }) => withRun(id).setMode(mode));
+ipcMain.handle('live:close', (_e, id) => withRun(id).close());
+ipcMain.handle('live:remove', (_e, id) => {
+  const r = liveRuns.get(id);
+  if (r && r.status !== 'ended') r.close();
+  liveRuns.delete(id);
+});
+app.on('before-quit', () => {
+  for (const r of liveRuns.values()) r.close();
+});
+
+// ---- Slack attention inbox ---------------------------------------------------------------
+const SLACK_DEFAULTS = { enabled: true, intervalMin: 15, model: 'sonnet', onlyWhenActive: true };
+const slackSettings = () => ({ ...SLACK_DEFAULTS, ...(settings().slack || {}) });
+const slackState = { checked: false, available: false, server: null, state: 'unknown', running: false, checkedAt: null };
+
+function slackView() {
+  const data = slack.read();
+  const items = Object.values(data.items).sort((a, b) => String(b.ts).localeCompare(String(a.ts)));
+  const s = slackSettings();
+  const next = data.lastRunAt ? new Date(new Date(data.lastRunAt).getTime() + s.intervalMin * 60000).toISOString() : null;
+  return { ...slackState, settings: s, items, lastRunAt: data.lastRunAt, lastError: data.lastError, lastCost: data.lastCost, nextRunAt: next };
+}
+const slackChanged = () => {
+  send('slack:updated');
+  updateBadge();
+};
+
+async function slackDetect() {
+  slackState.state = 'checking';
+  slackChanged();
+  const r = await slack.detect();
+  Object.assign(slackState, r, { checked: true, checkedAt: new Date().toISOString() });
+  slackChanged();
+  return r;
+}
+
+async function slackRun(force) {
+  const s = slackSettings();
+  if (slackState.running || !slackState.available || (!force && !s.enabled)) return;
+  slackState.running = true;
+  slackChanged();
+  const data = slack.read();
+  try {
+    // Look back to a little before the last check (first run: the last 48 hours).
+    const since = data.lastRunAt ? new Date(new Date(data.lastRunAt).getTime() - 5 * 60000) : new Date(Date.now() - 48 * 3600000);
+    const recheck = Object.values(data.items).filter((i) => i.status === 'needs_reply' && !i.dismissed && Date.now() - new Date(i.lastSeen) < 3 * 86400000);
+    const r = await slack.runDigest({ servers: slackState.servers || [slackState.server], sinceIso: since.toISOString(), recheck, model: s.model });
+    const fresh = slack.merge(data, r.items);
+    Object.assign(data, { lastRunAt: new Date().toISOString(), lastError: '', lastCost: r.cost, runs: (data.runs || 0) + 1 });
+    slack.write(data);
+    if (data.runs > 1)
+      deliver(fresh.map((i) => ({ kind: 'slack', slackId: i.id, url: i.url, link: i.url, title: `${i.from} on ${i.channel}`, body: i.why || i.text, from: i.from, channel: i.channel, text: i.text })));
+  } catch (e) {
+    Object.assign(data, { lastRunAt: new Date().toISOString(), lastError: e.message });
+    slack.write(data);
+  } finally {
+    slackState.running = false;
+    slackChanged();
+  }
+}
+
+function slackTick() {
+  const s = slackSettings();
+  if (!s.enabled || !slackState.available || slackState.running) return;
+  const data = slack.read();
+  const due = !data.lastRunAt || Date.now() - new Date(data.lastRunAt).getTime() >= s.intervalMin * 60000;
+  // Don't spend usage while you're away from the computer.
+  const idle = s.onlyWhenActive && powerMonitor.getSystemIdleTime() > 20 * 60;
+  if (due && !idle) slackRun(false);
+}
+
+ipcMain.handle('slack:get', () => slackView());
+ipcMain.handle('slack:refresh', () => slackRun(true));
+ipcMain.handle('slack:detect', () => slackDetect().then(() => slackView()));
+ipcMain.handle('slack:settings', (_e, patch) => {
+  writeJSON(SETTINGS, { ...settings(), slack: { ...slackSettings(), ...patch } });
+  slackChanged();
+  if (patch.enabled) setTimeout(slackTick, 500);
+  return slackView();
+});
+ipcMain.handle('slack:item', (_e, { id, dismissed }) => {
+  const data = slack.read();
+  if (data.items[id]) data.items[id].dismissed = Boolean(dismissed);
+  slack.write(data);
+  slackChanged();
+});
+
 ipcMain.handle('settings:get', () => ({
   ...settings(),
   notify: prefs(),
@@ -677,6 +842,10 @@ app.whenReady().then(() => {
     /* fall back to polling below */
   }
   setInterval(drainInbox, 5000);
+  // Slack inbox: find out whether Claude Code can reach Slack, then check on a schedule.
+  setTimeout(() => slackDetect().then(slackTick), 8000);
+  setInterval(slackTick, 60 * 1000);
+  setInterval(() => slackState.checked && !slackState.running && slackDetect(), 6 * 3600 * 1000);
   app.on('activate', showWindow);
   app.on('browser-window-focus', updateBadge);
 });

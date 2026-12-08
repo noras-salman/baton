@@ -13,6 +13,10 @@
         <div class="brand"><img src="logo.svg" alt="" width="28" height="28" />Baton</div>
         <button class="btn primary block" id="newTaskBtn">+ New task <kbd>⌘N</kbd></button>
         <nav id="nav">
+          <a data-view="live">Claude
+            <span class="nav-badges"><span class="nb amber" data-count="batonWaiting" title="Waiting for you"></span><span class="count" data-count="batonRunning"></span></span>
+          </a>
+          <a data-view="slack">Slack <span class="count unread" data-count="slackNeeds" title="Needs your reply"></span></a>
           <a data-view="notifications">Notifications <span class="count unread" data-count="unread"></span></a>
           <div class="nav-sep"></div>
           <a data-view="open" class="active">Open <span class="count" data-count="open"></span></a>
@@ -44,6 +48,7 @@
           <div class="row" style="justify-content:space-between">
             <h1 id="listTitle">Open</h1>
             <span class="row">
+              <span id="headExtra" class="row"></span>
               <button id="expandBtn" class="btn small" hidden>Expand all</button>
               <button id="stackBtn" class="btn small" hidden title="Group stacked PRs (a PR based on another PR's branch)">Stacks</button>
               <button id="refreshBtn" class="btn small" hidden>Refresh</button>
@@ -92,5 +97,7 @@
     <div id="toast" class="toast"></div>
     <script src="markdown.js"></script>
     <script src="app.js"></script>
+    <script src="live.js"></script>
+    <script src="inbox.js"></script>
   </body>
 </html>

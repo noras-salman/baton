@@ -519,7 +519,7 @@ function linkPRs(task, urls) {
 }
 
 // ---- rendering ------------------------------------------------------------
-const VIEW_TITLES = { settings: 'Settings', reviews: 'Review requests', notifications: 'Notifications', open: 'Open', todo: 'To do', doing: 'In progress', done: 'Done', sessions: 'Claude sessions', prs: 'Pull requests' };
+const VIEW_TITLES = { live: 'Claude', slack: 'Slack', settings: 'Settings', reviews: 'Review requests', notifications: 'Notifications', open: 'Open', todo: 'To do', doing: 'In progress', done: 'Done', sessions: 'Claude sessions', prs: 'Pull requests' };
 const STATUS_ORDER = { doing: 0, todo: 1, done: 2 };
 const PRIO_ORDER = { high: 0, normal: 1, low: 2 };
 
@@ -555,6 +555,10 @@ function render({ keepDetail } = {}) {
   c.prsRespond = state.prs ? state.prs.mine.filter((p) => p.needsResponse).length || '' : '';
   c.reviews = state.prs ? state.prs.review.length : '';
   c.unread = state.notifications.filter((n) => !n.read).length || '';
+  // Claude: sessions waiting for you (badge) or just running (muted count); Slack: needs your reply.
+  c.batonWaiting = liveRunsList().filter((r) => r.pending > 0).length || '';
+  c.batonRunning = liveRunsList().filter((r) => r.status !== 'ended').length || '';
+  c.slackNeeds = slackNeedsCount() || '';
   document.querySelectorAll('[data-count]').forEach((el) => (el.textContent = c[el.dataset.count] || ''));
   document.querySelectorAll('aside [data-view]').forEach((a) => a.classList.toggle('active', a.dataset.view === state.view));
   renderListHead();
@@ -564,6 +568,7 @@ function render({ keepDetail } = {}) {
 
 function renderListHead() {
   $('#listTitle').textContent = VIEW_TITLES[state.view];
+  $('#headExtra').replaceChildren(...(state.view === 'live' ? liveHeadActions() : state.view === 'slack' ? slackHeadActions() : []));
   const btn = $('#refreshBtn');
   const sub = $('#listSub');
   btn.hidden = !isPRView();
@@ -682,6 +687,8 @@ function renderList() {
   list.replaceChildren();
 
   if (state.view === 'settings') return settingsList(list);
+  if (state.view === 'live') return liveList(list);
+  if (state.view === 'slack') return slackList(list);
 
   if (state.view === 'notifications') {
     const items = state.notifications
@@ -942,7 +949,10 @@ function select(id) {
 
 function renderDetail() {
   const pane = $('#detail');
+  pane.classList.toggle('live-mode', state.view === 'live');
   pane.replaceChildren(h('div', { class: 'drag' }));
+  if (state.view === 'live') return pane.append(liveDetail());
+  if (state.view === 'slack') return pane.append(slackDetail());
   if (state.view === 'sessions') {
     const s = sessionById(state.selected);
     return pane.append(s ? sessionDetail(s) : emptyDetail('Pick a session to view its context or turn it into a task.'));
@@ -968,17 +978,20 @@ const terminal = () => localStorage.getItem('terminal') || 'vscode';
 const OPEN_IN =
   api.platform === 'darwin'
     ? [
+        ['baton', 'Baton'],
         ['vscode', 'VS Code'],
         ['terminal', 'Terminal'],
         ['iterm', 'iTerm'],
       ]
     : [
+        ['baton', 'Baton'],
         ['vscode', 'VS Code'],
         ['terminal', api.platform === 'win32' ? 'Windows Terminal' : 'Terminal'],
       ];
 const openInLabel = (v = terminal()) => (OPEN_IN.find(([k]) => k === v) || OPEN_IN[0])[1];
 
 async function resume(sessionId, cwd) {
+  if (terminal() === 'baton') return continueInBaton(sessionId, cwd);
   try {
     const r = await api.resume({ sessionId, cwd, terminal: terminal() });
     if (r.ok) toast('Opening session…');
@@ -1054,7 +1067,9 @@ function sessionRow(link, { onUnlink, showContext } = {}) {
         h('span', {}, s ? `active ${ago(s.modifiedAt)}` : 'transcript not found'),
       ),
     ),
-    h('button', { class: 'btn small primary', title: `Open in ${openInLabel()}`, onclick: () => resume(link.id, cwd) }, terminal() === 'vscode' ? '▶ Open' : '▶ Resume'),
+    liveRunFor(link.id)
+      ? h('button', { class: 'btn small primary', title: 'This session is running in Baton', onclick: () => openLiveRun(liveRunFor(link.id).id) }, '◉ In Baton')
+      : h('button', { class: 'btn small primary', title: `Open in ${openInLabel()}`, onclick: () => resume(link.id, cwd) }, terminal() === 'vscode' ? '▶ Open' : '▶ Resume'),
     s ? h('button', { class: 'btn small', title: 'Send Claude a message in this session', onclick: () => openMessageDialog(link.id) }, state.jobs[link.id] ? '⏳' : '💬') : null,
     h('button', { class: 'btn small', title: 'Copy resume command', onclick: () => copyResume(link.id, cwd) }, 'Copy cmd'),
     onUnlink ? h('button', { class: 'btn small ghost', onclick: onUnlink }, 'Unlink') : null,
@@ -1232,6 +1247,12 @@ function linkedTasksCard(tasks) {
   );
 }
 
+function continueButton(s) {
+  const run = liveRunFor(s.id);
+  if (run) return h('button', { class: 'btn primary', onclick: () => openLiveRun(run.id) }, '◉ Open in Baton');
+  return h('button', { class: 'btn primary', title: s.live ? 'Close it where it’s open first' : 'Continue this session here and watch Claude work', disabled: s.live ? true : null, onclick: () => continueInBaton(s.id, s.cwd) }, 'Continue in Baton');
+}
+
 function sessionDetail(s) {
   const prs = prsForSession(s);
   return h(
@@ -1252,7 +1273,8 @@ function sessionDetail(s) {
       h(
         'div',
         { class: 'row', style: 'margin-bottom:10px' },
-        h('button', { class: 'btn primary', onclick: () => openNewTask({ sessionIds: [s.id], prUrls: [] }) }, '+ Create task from this session'),
+        continueButton(s),
+        h('button', { class: 'btn', onclick: () => openNewTask({ sessionIds: [s.id], prUrls: [] }) }, '+ Create task from this session'),
       ),
       resumeActions(s.id, s.cwd),
     ),
@@ -1293,8 +1315,8 @@ function showPRInBaton(url) {
   setTimeout(() => document.querySelector('#list .item.selected')?.scrollIntoView({ block: 'center' }), 50);
 }
 
-const NOTIF_ICON = { ready: '✓', comment: '💬', review: '👀', ci: '✗', session: '◆', attention: '⏸' };
-const NOTIF_LABEL = { ready: 'ready to merge', comment: 'comments', review: 'review request', ci: 'checks failing', session: 'Claude session', attention: 'waiting on you' };
+const NOTIF_ICON = { ready: '✓', comment: '💬', review: '👀', ci: '✗', session: '◆', attention: '⏸', slack: '#' };
+const NOTIF_LABEL = { ready: 'ready to merge', comment: 'comments', review: 'review request', ci: 'checks failing', session: 'Claude session', attention: 'waiting on you', slack: 'Slack' };
 const ATTENTION_LABEL = { permission: 'needs permission', question: 'has a question', plan: 'plan to approve', input: 'needs input' };
 
 function sessionNotificationDetail(n) {
@@ -1315,7 +1337,9 @@ function sessionNotificationDetail(n) {
       'div',
       { class: 'row', style: 'margin-top:14px' },
       // A session that is still open lives in VS Code or a terminal; send you there instead of resuming a second copy.
-      s?.live?.entrypoint === 'claude-vscode'
+      n.liveRunId && liveRunById(n.liveRunId)
+        ? h('button', { class: 'btn primary', onclick: () => openLiveRun(n.liveRunId) }, '◉ Open in Baton')
+        : s?.live?.entrypoint === 'claude-vscode'
         ? h('button', { class: 'btn primary', onclick: () => api.openVSCode((s && s.cwd) || n.cwd) }, 'Go to VS Code')
         : h('button', { class: 'btn primary', onclick: () => resume(n.sessionId, (s && s.cwd) || n.cwd) }, s?.live ? '▶ Open session' : '▶ Resume session'),
       s
@@ -1402,7 +1426,27 @@ async function loadSettings() {
   state.settings = await api.getSettings();
 }
 
+function slackNotificationDetail(n) {
+  return h(
+    'div',
+    {},
+    h('div', { class: 'title-input', style: 'border:none' }, n.title),
+    h('div', { class: 'row', style: 'margin-top:8px' }, h('span', { class: 'pill claude' }, 'Slack · needs your reply'), h('span', { class: 'pill' }, `${dayLabel(n.createdAt)} · ${timeLabel(n.createdAt)}`)),
+    h(
+      'div',
+      { class: 'row', style: 'margin-top:14px' },
+      n.url ? h('button', { class: 'btn primary', onclick: () => api.openUrl(n.url) }, 'Open in Slack ↗') : null,
+      h('button', { class: 'btn', onclick: () => openSlackItem(n.slackId) }, 'Show in Slack inbox'),
+      h('div', { style: 'flex:1' }),
+      notifActions(n),
+    ),
+    card('Why it needs you', null, h('div', { class: 'summary' }, n.body)),
+    n.text ? card(`${n.from} wrote`, null, md(n.text)) : null,
+  );
+}
+
 function notificationDetail(n) {
+  if (n.kind === 'slack') return slackNotificationDetail(n);
   if (n.kind === 'session' || n.kind === 'attention') return sessionNotificationDetail(n);
   const prUrls = n.stack ? n.stack.map((x) => x.url) : n.url ? [n.url] : [];
   const live = prByUrl(n.url);
@@ -2249,7 +2293,7 @@ function openStartClaude(t) {
   const folders = recentFolders();
   let cwd = defaultFolderFor(t);
   let mode = localStorage.getItem('startMode') || 'plan';
-  let openIn = terminal();
+  let openIn = localStorage.getItem('startOpenIn') || 'baton';
   const whereSel = h(
     'select',
     {
@@ -2316,6 +2360,21 @@ function openStartClaude(t) {
       const prompt = buildPrompt(t, what.value, mode, withCtx.checked);
       localStorage.setItem('startMode', mode);
       localStorage.setItem('lastStartFolder', cwd);
+      localStorage.setItem('startOpenIn', openIn);
+      if (openIn === 'baton') {
+        const run = await api.liveStart({ cwd, prompt, mode: mode === 'default' ? 'default' : mode, name: t.title, taskId: t.id });
+        dlg.close();
+        const fresh = state.tasks.find((x) => x.id === t.id) || t;
+        await saveTask({
+          ...fresh,
+          status: fresh.status === 'todo' ? 'doing' : fresh.status,
+          folder: cwd,
+          notes: fresh.notes || what.value,
+          sessions: [...fresh.sessions, { id: run.sessionId, cwd, title: t.title, gitBranch: '', context: null }],
+        });
+        openLiveRun(run.id);
+        return;
+      }
       const r = await api.startSession({ cwd, prompt, name: t.title, mode, terminal: openIn });
       dlg.close();
       const fresh0 = state.tasks.find((x) => x.id === t.id) || t;
@@ -2614,6 +2673,7 @@ function hooksBox() {
 // ---- Settings view ------------------------------------------------------------------
 const SETTINGS_SECTIONS = [
   ['set-notify', 'Notifications', 'What Baton tells you about'],
+  ['set-slack', 'Slack inbox', 'Messages in Slack that need you'],
   ['set-muted', 'Muted', 'Repos and PRs you don’t want to hear about'],
   ['set-general', 'General', 'Resume, startup'],
   ['set-claude', 'Claude Code', 'The /task skill'],
@@ -2693,6 +2753,7 @@ function settingsDetail() {
         'Claude Code',
         check('sessionAttention', 'A Claude session is waiting for my answer', 'Permission prompts, questions, and plans to approve. Needs the Claude Code hooks (Settings → Claude Code)'),
         check('sessionDone', 'A Claude session finishes', 'When a running session goes back to waiting for you'),
+        check('slack', 'A Slack message needs my reply', 'From the Slack inbox (Settings → Slack inbox)'),
         h(
           'label',
           { class: 'toggle row-toggle', style: n.sessionDone ? '' : 'opacity:.5' },
@@ -2711,6 +2772,7 @@ function settingsDetail() {
       ),
     ),
 
+    slackSettingsCard(),
     h(
       'div',
       { class: 'card', id: 'set-muted' },
