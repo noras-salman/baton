@@ -26,7 +26,7 @@ const state = {
   notifications: [],
   settings: null, // from main: { notify: prefs, repos, openAtLogin, ... }
   convo: {}, // PR url -> { loading, data, error, filter }
-  jobs: {}, // sessionId -> { startedAt, message } while Claude works on a message from Baton
+  jobs: {}, // sessionId -> { startedAt, message } while Claude works on a message from Pitstack
   notifFilter: localStorage.getItem('notifFilter') || 'all', // all | unread
   stackOpen: JSON.parse(localStorage.getItem('stackOpen') || '{}'), // root PR url -> expanded?
 };
@@ -557,8 +557,8 @@ function render({ keepDetail } = {}) {
   c.reviews = state.prs ? state.prs.review.length : '';
   c.unread = state.notifications.filter((n) => !n.read).length || '';
   // Claude: sessions waiting for you (badge) or just running (muted count); Slack: needs your reply.
-  c.batonWaiting = liveRunsList().filter((r) => r.pending > 0).length || '';
-  c.batonRunning = liveRunsList().filter((r) => r.status !== 'ended').length || '';
+  c.pitstackWaiting = liveRunsList().filter((r) => r.pending > 0).length || '';
+  c.pitstackRunning = liveRunsList().filter((r) => r.status !== 'ended').length || '';
   c.slackNeeds = slackNeedsCount() || '';
   document.querySelectorAll('[data-count]').forEach((el) => (el.textContent = c[el.dataset.count] || ''));
   document.querySelectorAll('aside [data-view]').forEach((a) => a.classList.toggle('active', a.dataset.view === state.view));
@@ -704,7 +704,7 @@ function renderList() {
             ? 'No matches.'
             : state.notifFilter === 'unread'
               ? 'All caught up.'
-              : 'No notifications yet. Baton checks GitHub every 3 minutes and records when a PR or stack becomes ready to merge, or when someone comments on your PRs.',
+              : 'No notifications yet. Pitstack checks GitHub every 3 minutes and records when a PR or stack becomes ready to merge, or when someone comments on your PRs.',
         ),
       );
     }
@@ -975,24 +975,26 @@ const emptyDetail = (msg) => h('div', { class: 'detail-empty' }, h('div', {}, ms
 
 // ---- shared detail pieces --------------------------------------------------
 // Where Claude sessions open: the VS Code extension panel, Terminal, or iTerm.
+// The app used to be called Baton; carry over choices saved under the old name.
+for (const k of ['terminal', 'startOpenIn']) if (localStorage.getItem(k) === 'baton') localStorage.setItem(k, 'pitstack');
 const terminal = () => localStorage.getItem('terminal') || 'vscode';
 const OPEN_IN =
   api.platform === 'darwin'
     ? [
-        ['baton', 'Baton'],
+        ['pitstack', 'Pitstack'],
         ['vscode', 'VS Code'],
         ['terminal', 'Terminal'],
         ['iterm', 'iTerm'],
       ]
     : [
-        ['baton', 'Baton'],
+        ['pitstack', 'Pitstack'],
         ['vscode', 'VS Code'],
         ['terminal', api.platform === 'win32' ? 'Windows Terminal' : 'Terminal'],
       ];
 const openInLabel = (v = terminal()) => (OPEN_IN.find(([k]) => k === v) || OPEN_IN[0])[1];
 
 async function resume(sessionId, cwd) {
-  if (terminal() === 'baton') return continueInBaton(sessionId, cwd);
+  if (terminal() === 'pitstack') return continueInPitstack(sessionId, cwd);
   try {
     const r = await api.resume({ sessionId, cwd, terminal: terminal() });
     if (r.ok) toast('Opening session…');
@@ -1069,7 +1071,7 @@ function sessionRow(link, { onUnlink, showContext } = {}) {
       ),
     ),
     liveRunFor(link.id)
-      ? h('button', { class: 'btn small primary', title: 'This session is running in Baton', onclick: () => openLiveRun(liveRunFor(link.id).id) }, '◉ In Baton')
+      ? h('button', { class: 'btn small primary', title: 'This session is running in Pitstack', onclick: () => openLiveRun(liveRunFor(link.id).id) }, '◉ In Pitstack')
       : h('button', { class: 'btn small primary', title: `Open in ${openInLabel()}`, onclick: () => resume(link.id, cwd) }, terminal() === 'vscode' ? '▶ Open' : '▶ Resume'),
     s ? h('button', { class: 'btn small', title: 'Send Claude a message in this session', onclick: () => openMessageDialog(link.id) }, state.jobs[link.id] ? '⏳' : '💬') : null,
     h('button', { class: 'btn small', title: 'Copy resume command', onclick: () => copyResume(link.id, cwd) }, 'Copy cmd'),
@@ -1250,8 +1252,8 @@ function linkedTasksCard(tasks) {
 
 function continueButton(s) {
   const run = liveRunFor(s.id);
-  if (run) return h('button', { class: 'btn primary', onclick: () => openLiveRun(run.id) }, '◉ Open in Baton');
-  return h('button', { class: 'btn primary', title: s.live ? 'Close it where it’s open first' : 'Continue this session here and watch Claude work', disabled: s.live ? true : null, onclick: () => continueInBaton(s.id, s.cwd) }, 'Continue in Baton');
+  if (run) return h('button', { class: 'btn primary', onclick: () => openLiveRun(run.id) }, '◉ Open in Pitstack');
+  return h('button', { class: 'btn primary', title: s.live ? 'Close it where it’s open first' : 'Continue this session here and watch Claude work', disabled: s.live ? true : null, onclick: () => continueInPitstack(s.id, s.cwd) }, 'Continue in Pitstack');
 }
 
 function sessionDetail(s) {
@@ -1307,7 +1309,7 @@ async function openNotification(n) {
   render();
 }
 
-function showPRInBaton(url) {
+function showPRInPitstack(url) {
   state.view = viewForPR(url);
   state.prFilter = 'all';
   state.search = '';
@@ -1339,7 +1341,7 @@ function sessionNotificationDetail(n) {
       { class: 'row', style: 'margin-top:14px' },
       // A session that is still open lives in VS Code or a terminal; send you there instead of resuming a second copy.
       n.liveRunId && liveRunById(n.liveRunId)
-        ? h('button', { class: 'btn primary', onclick: () => openLiveRun(n.liveRunId) }, '◉ Open in Baton')
+        ? h('button', { class: 'btn primary', onclick: () => openLiveRun(n.liveRunId) }, '◉ Open in Pitstack')
         : s?.live?.entrypoint === 'claude-vscode'
         ? h('button', { class: 'btn primary', onclick: () => api.openVSCode((s && s.cwd) || n.cwd) }, 'Go to VS Code')
         : h('button', { class: 'btn primary', onclick: () => resume(n.sessionId, (s && s.cwd) || n.cwd) }, s?.live ? '▶ Open session' : '▶ Resume session'),
@@ -1353,7 +1355,7 @@ function sessionNotificationDetail(n) {
                 select(n.sessionId);
               },
             },
-            'Show session in Baton',
+            'Show session in Pitstack',
           )
         : null,
       h('button', { class: 'btn', onclick: () => openNewTask({ sessionIds: [n.sessionId], title: (s && s.title) || '' }) }, '+ Create task'),
@@ -1476,7 +1478,7 @@ function notificationDetail(n) {
       'div',
       { class: 'row', style: 'margin-top:14px' },
       n.link ? h('button', { class: 'btn primary', onclick: () => api.openUrl(n.link) }, n.kind === 'comment' ? 'Open comment on GitHub ↗' : 'Open on GitHub ↗') : null,
-      live ? h('button', { class: 'btn', onclick: () => showPRInBaton(n.url) }, 'Show PR in Baton') : null,
+      live ? h('button', { class: 'btn', onclick: () => showPRInPitstack(n.url) }, 'Show PR in Pitstack') : null,
       n.kind === 'ready' && live ? mergeButton(live) : null,
       prUrls.length
         ? h(
@@ -1698,7 +1700,7 @@ function messageBox(sessionId) {
     );
   const live = s.live;
   if (live && live.entrypoint !== 'claude-vscode')
-    return card('Message Claude', null, h('div', { class: 'muted' }, 'This session is open in a terminal. Answer it there; Baton can only message sessions that are closed or open in VS Code.'));
+    return card('Message Claude', null, h('div', { class: 'muted' }, 'This session is open in a terminal. Answer it there; Pitstack can only message sessions that are closed or open in VS Code.'));
 
   const text = h('textarea', { rows: 3, placeholder: live ? 'Message for the session open in VS Code…' : 'Message Claude… (⌘↩ to send)' });
   const mode = h(
@@ -1937,7 +1939,7 @@ function openMerge(p) {
             class: 'btn primary',
             onclick: () => {
               dlg.close();
-              showPRInBaton(stack[0].url);
+              showPRInPitstack(stack[0].url);
             },
           },
           `Go to #${stack[0].number}`,
@@ -1984,7 +1986,7 @@ function openMerge(p) {
             !p.draft
               ? h('label', { class: 'toggle', style: 'margin-top:12px' }, del, opts.deletesBranch ? 'Delete the branch (the repo also does this automatically)' : `Delete branch ${p.branch} after merging`)
               : null,
-            h('div', { class: 'toggle-hint', style: 'margin-top:10px' }, `Uses your gh login. Pinned to commit ${String(p.headSha || '').slice(0, 7)}: if the branch moved since Baton loaded it, GitHub refuses and nothing is merged.`),
+            h('div', { class: 'toggle-hint', style: 'margin-top:10px' }, `Uses your gh login. Pinned to commit ${String(p.headSha || '').slice(0, 7)}: if the branch moved since Pitstack loaded it, GitHub refuses and nothing is merged.`),
           ],
       status,
       h('div', { class: 'dlg-actions' }, actions),
@@ -2294,7 +2296,7 @@ function openStartClaude(t) {
   const folders = recentFolders();
   let cwd = defaultFolderFor(t);
   let mode = localStorage.getItem('startMode') || 'plan';
-  let openIn = localStorage.getItem('startOpenIn') || 'baton';
+  let openIn = localStorage.getItem('startOpenIn') || 'pitstack';
   const whereSel = h(
     'select',
     {
@@ -2307,7 +2309,7 @@ function openStartClaude(t) {
   );
   const whereHint = () =>
     openIn === 'vscode'
-      ? 'Opens the folder in VS Code and the Claude panel with this prompt. If it isn’t sent automatically, press Enter there. The mode is passed in the prompt; Baton links the session to this task once it starts.'
+      ? 'Opens the folder in VS Code and the Claude panel with this prompt. If it isn’t sent automatically, press Enter there. The mode is passed in the prompt; Pitstack links the session to this task once it starts.'
       : `Runs claude in a new ${openInLabel(openIn)} window with the chosen permission mode, linked to this task.`;
   const hint = h('div', { class: 'toggle-hint', style: 'margin-top:4px' }, whereHint());
 
@@ -2362,7 +2364,7 @@ function openStartClaude(t) {
       localStorage.setItem('startMode', mode);
       localStorage.setItem('lastStartFolder', cwd);
       localStorage.setItem('startOpenIn', openIn);
-      if (openIn === 'baton') {
+      if (openIn === 'pitstack') {
         const run = await api.liveStart({ cwd, prompt, mode: mode === 'default' ? 'default' : mode, name: t.title, taskId: t.id });
         dlg.close();
         const fresh = state.tasks.find((x) => x.id === t.id) || t;
@@ -2654,13 +2656,13 @@ function hooksBox() {
         label,
       );
     box.replaceChildren(
-      h('div', {}, h('b', {}, '“Waiting on you” hooks'), st.installed ? (st.current ? ' are installed.' : ' are installed but point at an older Baton.') : ' are not installed.'),
+      h('div', {}, h('b', {}, '“Waiting on you” hooks'), st.installed ? (st.current ? ' are installed.' : ' are installed but point at an older Pitstack.') : ' are not installed.'),
       h(
         'div',
         { class: 'toggle-hint', style: 'margin-top:4px' },
         'Adds Notification and PreToolUse (AskUserQuestion, ExitPlanMode) hooks to ',
         h('code', {}, home(st.settingsFile)),
-        ' so Claude Code tells Baton when a session needs you. Your other settings are kept and a backup is saved next to the file. Sessions started before installing need a restart.',
+        ' so Claude Code tells Pitstack when a session needs you. Your other settings are kept and a backup is saved next to the file. Sessions started before installing need a restart.',
       ),
       st.installed
         ? [st.current ? null : act('Update hooks', () => api.installHooks(), 'btn small primary'), act('Remove hooks', () => api.uninstallHooks(), 'btn small ghost danger')]
@@ -2673,7 +2675,7 @@ function hooksBox() {
 
 // ---- Settings view ------------------------------------------------------------------
 const SETTINGS_SECTIONS = [
-  ['set-notify', 'Notifications', 'What Baton tells you about'],
+  ['set-notify', 'Notifications', 'What Pitstack tells you about'],
   ['set-slack', 'Slack inbox', 'Messages in Slack that need you'],
   ['set-muted', 'Muted', 'Repos and PRs you don’t want to hear about'],
   ['set-general', 'General', 'Resume, startup'],

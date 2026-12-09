@@ -1,6 +1,22 @@
 const { app, BrowserWindow, ipcMain, clipboard, shell, dialog, Notification, powerMonitor } = require('electron');
 const path = require('path');
 const fs = require('fs');
+
+// The app used to be called Baton. Move its saved preferences (localStorage: filters, pane
+// widths, where to open sessions) over once, before the window opens. Electron creates the
+// new folder itself at launch, so move the Local Storage folder rather than the whole thing.
+try {
+  const fresh = app.getPath('userData');
+  const oldLS = path.join(app.getPath('appData'), 'Baton', 'Local Storage');
+  const newLS = path.join(fresh, 'Local Storage');
+  if (path.basename(fresh) === 'Pitstack' && fs.existsSync(path.join(oldLS, 'leveldb')) && !fs.existsSync(path.join(newLS, 'leveldb'))) {
+    fs.rmSync(newLS, { recursive: true, force: true });
+    fs.mkdirSync(fresh, { recursive: true });
+    fs.renameSync(oldLS, newLS);
+  }
+} catch (e) {
+  console.error('Could not carry over Baton preferences:', e.message);
+}
 const { execFile } = require('child_process');
 const store = require('../lib/store');
 const sessions = require('../lib/sessions');
@@ -15,10 +31,10 @@ const { claudeBin, claudeEnv } = require('../lib/claudecli');
 
 let win;
 
-// If Baton was launched from inside Claude Code or VS Code (e.g. `open` from an integrated
+// If Pitstack was launched from inside Claude Code or VS Code (e.g. `open` from an integrated
 // terminal), macOS hands us their environment. Passing these markers on would make the Claude
 // sessions we start think they are sub-sessions of that process: no transcript, not resumable,
-// invisible to Baton. Only the markers are removed, not Claude settings like CLAUDE_CONFIG_DIR.
+// invisible to Pitstack. Only the markers are removed, not Claude settings like CLAUDE_CONFIG_DIR.
 const INHERITED_MARKERS = [
   'CLAUDECODE', 'CLAUDE_CODE_CHILD_SESSION', 'CLAUDE_CODE_CHILD_NOTES_DIR', 'CLAUDE_CODE_SESSION_ID',
   'CLAUDE_CODE_ENTRYPOINT', 'CLAUDE_CODE_MESSAGING_SOCKET', 'CLAUDE_CODE_MESSAGING_TOKEN',
@@ -269,8 +285,8 @@ function introduceNotifications() {
   if (!app.isPackaged || s.notificationsIntroduced || !Notification.isSupported()) return;
   const n = notifications.unreadCount();
   new Notification({
-    title: 'Baton notifications are on',
-    body: n ? `You have ${n} unread. Baton will tell you when PRs are ready to merge or get comments.` : 'Baton will tell you when PRs are ready to merge or get comments.',
+    title: 'Pitstack notifications are on',
+    body: n ? `You have ${n} unread. Pitstack will tell you when PRs are ready to merge or get comments.` : 'Pitstack will tell you when PRs are ready to merge or get comments.',
   }).show();
   writeJSON(SETTINGS, { ...s, notificationsIntroduced: true });
 }
@@ -322,7 +338,7 @@ function checkSessions() {
   const live = sessions.liveSessions();
   const minSeconds = prefs().sessionMinSeconds;
   for (const [id, cur] of live) {
-    if (liveSessionIds().has(id)) continue; // Baton reports its own sessions itself
+    if (liveSessionIds().has(id)) continue; // Pitstack reports its own sessions itself
     const since = cur.statusUpdatedAt || Date.now();
     const prev = sessionSeen.get(id);
     sessionSeen.set(id, { status: cur.status, since });
@@ -385,8 +401,8 @@ function drainInbox() {
   const now = Date.now();
   const notes = [];
   for (const ev of events) {
-    if (now - new Date(ev.at).getTime() > 10 * 60 * 1000) continue; // stale (Baton wasn't running)
-    if (liveSessionIds().has(ev.sessionId)) continue; // already shown in Baton's live view
+    if (now - new Date(ev.at).getTime() > 10 * 60 * 1000) continue; // stale (Pitstack wasn't running)
+    if (liveSessionIds().has(ev.sessionId)) continue; // already shown in Pitstack's live view
     const key = `${ev.sessionId}|${ev.reason}|${ev.body}`;
     if (now - (lastAttention.get(key) || 0) < 60 * 1000) continue;
     lastAttention.set(key, now);
@@ -405,8 +421,8 @@ function drainInbox() {
   if (notes.length) deliver(notes);
 }
 
-// BATON_OFFLINE=1: never call GitHub; serve cached/demo data (used for screenshots and demos).
-const OFFLINE = process.env.BATON_OFFLINE === '1';
+// PITSTACK_OFFLINE=1: never call GitHub; serve cached/demo data (used for screenshots and demos).
+const OFFLINE = (process.env.PITSTACK_OFFLINE || process.env.BATON_OFFLINE) === '1';
 
 let prRecheck = null;
 async function pollPRs() {
@@ -448,7 +464,7 @@ ipcMain.handle('github:conversation', async (_e, url) => {
   }
 });
 
-// ---- Message Claude from Baton ----------------------------------------------------
+// ---- Message Claude from Pitstack ----------------------------------------------------
 // Sessions that aren't open anywhere are continued headlessly (`claude -p --resume`), which
 // appends to the same session. Sessions open in VS Code get the message through the
 // extension's link instead, so two processes never drive one session.
@@ -466,7 +482,7 @@ ipcMain.handle('claude:send', async (_e, { sessionId, message, mode }) => {
     await openInVSCode(s.cwd, `vscode://anthropic.claude-code/open?session=${sessionId}&prompt=${encodeURIComponent(message)}`);
     return { via: 'vscode' };
   }
-  if (live) throw new Error('This session is open in a terminal. Answer it there; Baton can only message sessions that are closed or open in VS Code.');
+  if (live) throw new Error('This session is open in a terminal. Answer it there; Pitstack can only message sessions that are closed or open in VS Code.');
   if (claudeJobs.has(sessionId)) throw new Error('Claude is still working on your last message to this session.');
 
   const args = ['-p', message, '--resume', sessionId, '--output-format', 'json'];
@@ -592,7 +608,7 @@ ipcMain.handle('github:refresh', async () => {
   return prError ? { error: prError, data: prData } : { data: prData };
 });
 
-// ---- Live sessions: Claude Code driven from Baton --------------------------------------
+// ---- Live sessions: Claude Code driven from Pitstack --------------------------------------
 const liveRuns = new Map(); // runId -> LiveSession
 const liveSessionIds = () => new Set([...liveRuns.values()].map((r) => r.sessionId));
 const summary = (r) => {
@@ -653,7 +669,7 @@ ipcMain.handle('live:start', (_e, opts) => {
 });
 const withRun = (id) => {
   const r = liveRuns.get(id);
-  if (!r) throw new Error('That session is no longer open in Baton.');
+  if (!r) throw new Error('That session is no longer open in Pitstack.');
   return r;
 };
 ipcMain.handle('live:send', (_e, { id, text }) => {
@@ -844,9 +860,18 @@ function showWindow() {
 app.whenReady().then(() => {
   // First run of the installed app: start at login so PR notifications keep working.
   const s = readJSON(SETTINGS, {});
-  if (app.isPackaged && !s.loginItemConfigured) {
+  // (loginItemConfigured was set by the app under its old name, so it doesn't count.)
+  if (app.isPackaged && !s.loginItemSet) {
     app.setLoginItemSettings({ openAtLogin: true, openAsHidden: true });
-    writeJSON(SETTINGS, { ...s, loginItemConfigured: true });
+    writeJSON(SETTINGS, { ...s, loginItemSet: true });
+  }
+  // Hooks and the /task skill installed by an older build point at its copy of the CLI
+  // (for Baton, an app that no longer exists). Re-point them at this one.
+  try {
+    if (app.isPackaged && hooks.status().installed && !hooks.status().current) hooks.install();
+    if (app.isPackaged && skill.status().installed && !skill.status().current) skill.install();
+  } catch (e) {
+    console.error('Could not update hooks or skill:', e.message);
   }
   const atLogin = app.isPackaged && app.getLoginItemSettings().wasOpenedAtLogin;
   if (!atLogin) createWindow();

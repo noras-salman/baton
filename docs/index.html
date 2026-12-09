@@ -3,23 +3,23 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Baton: tasks, pull requests and alerts for Claude Code</title>
+    <title>Pitstack: tasks, pull requests and alerts for Claude Code</title>
     <meta name="description" content="Free desktop app for Claude Code: turn unfinished sessions into tasks with handoff notes, track GitHub PRs and stacks, and get alerts when Claude needs you." />
-    <link rel="canonical" href="https://noras-salman.github.io/baton/" />
+    <link rel="canonical" href="https://noras-salman.github.io/pitstack/" />
     <meta name="robots" content="index, follow" />
     <meta property="og:type" content="website" />
-    <meta property="og:site_name" content="Baton" />
-    <meta property="og:url" content="https://noras-salman.github.io/baton/" />
-    <meta property="og:title" content="Baton: tasks, pull requests and alerts for Claude Code" />
+    <meta property="og:site_name" content="Pitstack" />
+    <meta property="og:url" content="https://noras-salman.github.io/pitstack/" />
+    <meta property="og:title" content="Pitstack: tasks, pull requests and alerts for Claude Code" />
     <meta property="og:description" content="Park what Claude left unfinished and pick it up exactly where it stopped. Free and open source for macOS, Windows and Linux." />
-    <meta property="og:image" content="https://noras-salman.github.io/baton/assets/social.png" />
+    <meta property="og:image" content="https://noras-salman.github.io/pitstack/assets/social.png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="Baton’s pull request view with a stack of three PRs, next to the headline Tasks, PRs and alerts for Claude Code" />
+    <meta property="og:image:alt" content="Pitstack’s pull request view with a stack of three PRs, next to the headline Tasks, PRs and alerts for Claude Code" />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="Baton: tasks, pull requests and alerts for Claude Code" />
+    <meta name="twitter:title" content="Pitstack: tasks, pull requests and alerts for Claude Code" />
     <meta name="twitter:description" content="Park what Claude left unfinished and pick it up exactly where it stopped." />
-    <meta name="twitter:image" content="https://noras-salman.github.io/baton/assets/social.png" />
+    <meta name="twitter:image" content="https://noras-salman.github.io/pitstack/assets/social.png" />
     <link rel="apple-touch-icon" href="assets/apple-touch-icon.png" />
     <meta name="theme-color" content="#141826" />
     <link rel="icon" type="image/png" href="assets/favicon.png" />
@@ -34,9 +34,9 @@
 {
   "@context": "https://schema.org",
   "@type": "SoftwareApplication",
-  "name": "Baton",
+  "name": "Pitstack",
   "description": "Free desktop app for Claude Code: turn unfinished sessions into tasks with handoff notes, track GitHub PRs and stacks, and get alerts when Claude needs you.",
-  "url": "https://noras-salman.github.io/baton/",
+  "url": "https://noras-salman.github.io/pitstack/",
   "applicationCategory": "DeveloperApplication",
   "applicationSubCategory": "Task tracker",
   "operatingSystem": "macOS, Windows, Linux",
@@ -46,20 +46,20 @@
     "price": "0",
     "priceCurrency": "USD"
   },
-  "downloadUrl": "https://github.com/noras-salman/baton/releases/latest",
-  "license": "https://github.com/noras-salman/baton/blob/main/LICENSE",
-  "image": "https://noras-salman.github.io/baton/assets/icon.png",
+  "downloadUrl": "https://github.com/noras-salman/pitstack/releases/latest",
+  "license": "https://github.com/noras-salman/pitstack/blob/main/LICENSE",
+  "image": "https://noras-salman.github.io/pitstack/assets/icon.png",
   "screenshot": [
-    "https://noras-salman.github.io/baton/assets/screens/tasks.png",
-    "https://noras-salman.github.io/baton/assets/screens/pull-requests.png",
-    "https://noras-salman.github.io/baton/assets/screens/notifications.png"
+    "https://noras-salman.github.io/pitstack/assets/screens/tasks.png",
+    "https://noras-salman.github.io/pitstack/assets/screens/pull-requests.png",
+    "https://noras-salman.github.io/pitstack/assets/screens/notifications.png"
   ],
   "author": {
     "@type": "Person",
     "name": "Noräs Salman",
     "url": "https://github.com/noras-salman"
   },
-  "codeRepository": "https://github.com/noras-salman/baton",
+  "codeRepository": "https://github.com/noras-salman/pitstack",
   "keywords": "Claude Code, task tracker, GitHub pull requests, stacked PRs, notifications, developer tools, desktop app"
 }
     </script>
@@ -70,10 +70,10 @@
   "mainEntity": [
     {
       "@type": "Question",
-      "name": "Does Baton send my code or conversations anywhere?",
+      "name": "Does Pitstack send my code or conversations anywhere?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "No. It reads Claude Code’s session files on your computer (~/.claude) and stores tasks in ~/.baton. Pull request data comes from GitHub through your own gh login. There’s no Baton server or account."
+        "text": "No. It reads Claude Code’s session files on your computer (~/.claude) and stores tasks in ~/.pitstack. Pull request data comes from GitHub through your own gh login. There’s no Pitstack server or account."
       }
     },
     {
@@ -81,7 +81,7 @@
       "name": "Do I need to log in to anything?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "No. Baton uses the Claude Code and GitHub CLI logins already on your machine. Opening a session runs claude exactly as you would."
+        "text": "No. Pitstack uses the Claude Code and GitHub CLI logins already on your machine. Opening a session runs claude exactly as you would."
       }
     },
     {
@@ -89,7 +89,7 @@
       "name": "Does it work with the Claude Code extension for VS Code?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Yes. Sessions from VS Code show up like any other, and Baton can open a session or start a new one in the VS Code Claude panel. Terminal and iTerm work too."
+        "text": "Yes. Sessions from VS Code show up like any other, and Pitstack can open a session or start a new one in the VS Code Claude panel. Terminal and iTerm work too."
       }
     },
     {
@@ -102,10 +102,10 @@
     },
     {
       "@type": "Question",
-      "name": "Why does macOS say it can’t check Baton for malicious software?",
+      "name": "Why does macOS say it can’t check Pitstack for malicious software?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Baton isn’t notarized by Apple yet. Right-click the app in Applications, choose Open, and confirm once. After that it opens normally."
+        "text": "Pitstack isn’t notarized by Apple yet. Right-click the app in Applications, choose Open, and confirm once. After that it opens normally."
       }
     },
     {
@@ -123,13 +123,13 @@
 {
   "@context": "https://schema.org",
   "@type": "VideoObject",
-  "name": "Baton in 51 seconds",
-  "description": "Park an unfinished Claude Code session with /task, see Claude's handoff, the pull request stack and Claude's questions in Baton, then merge.",
-  "thumbnailUrl": "https://noras-salman.github.io/baton/assets/video/baton-promo-poster.jpg",
+  "name": "Pitstack in 51 seconds",
+  "description": "Park an unfinished Claude Code session with /task, see Claude's handoff, the pull request stack and Claude's questions in Pitstack, then merge.",
+  "thumbnailUrl": "https://noras-salman.github.io/pitstack/assets/video/pitstack-promo-poster.jpg",
   "uploadDate": "2026-11-24",
   "duration": "PT51S",
-  "contentUrl": "https://noras-salman.github.io/baton/assets/video/baton-promo.mp4",
-  "embedUrl": "https://noras-salman.github.io/baton/#watch"
+  "contentUrl": "https://noras-salman.github.io/pitstack/assets/video/pitstack-promo.mp4",
+  "embedUrl": "https://noras-salman.github.io/pitstack/#watch"
 }
     </script>
   </head>
@@ -138,13 +138,13 @@
 
     <header class="hero">
       <nav class="nav" aria-label="Main">
-        <a class="brand" href="./"><img src="assets/icon.png" alt="" width="34" height="34" />Baton</a>
+        <a class="brand" href="./"><img src="assets/icon.png" alt="" width="34" height="34" />Pitstack</a>
         <div class="nav-links">
           <a href="#watch">Video</a>
           <a href="#features">Features</a>
           <a href="#how">How it works</a>
           <a href="#download">Download</a>
-          <a href="https://github.com/noras-salman/baton">GitHub</a>
+          <a href="https://github.com/noras-salman/pitstack">GitHub</a>
         </div>
       </nav>
 
@@ -152,12 +152,12 @@
         <div class="hero-copy">
           <h1>Park what Claude left unfinished. Pick it up exactly where it stopped.</h1>
           <p class="lede">
-            Baton is a desktop app for people who work with Claude Code. It turns pending work into tasks with the agent’s own handoff
+            Pitstack is a desktop app for people who work with Claude Code. It turns pending work into tasks with the agent’s own handoff
             notes, keeps your pull requests and stacks in view, and tells you the moment Claude needs an answer.
           </p>
           <div class="cta">
             <a class="btn-primary" id="primary-download" href="#download">
-              <span class="btn-label">Download Baton</span>
+              <span class="btn-label">Download Pitstack</span>
               <span class="btn-sub" id="primary-sub">Free for macOS, Windows and Linux</span>
             </a>
             <a class="btn-quiet" href="#download">All downloads</a>
@@ -179,13 +179,13 @@
             <span class="lane-name">Pull request</span>
             <span class="token token-ready">✓ #142 ready to merge</span>
           </div>
-          <img class="baton" src="assets/icon.png" alt="" width="64" height="64" />
+          <img class="pitstack" src="assets/icon.png" alt="" width="64" height="64" />
         </figure>
       </div>
 
       <div class="hero-shot">
         <button class="shot" data-zoom aria-label="Enlarge screenshot of a task with its handoff, session and pull requests">
-          <img src="assets/screens/tasks.png" width="1440" height="900" alt="Baton showing the task ‘Ship Checkout v2’ with the agent’s handoff notes, the running Claude session and three stacked pull requests" />
+          <img src="assets/screens/tasks.png" width="1440" height="900" alt="Pitstack showing the task ‘Ship Checkout v2’ with the agent’s handoff notes, the running Claude session and three stacked pull requests" />
         </button>
       </div>
     </header>
@@ -198,10 +198,10 @@
       <section id="watch" class="watch" aria-labelledby="watch-title">
         <h2 class="section-title" id="watch-title">See it in 51 seconds</h2>
         <figure class="video">
-          <video controls playsinline preload="none" width="1920" height="1080" poster="assets/video/baton-promo-poster.jpg"
-            aria-label="Baton product video: a Claude Code session parked with /task, its handoff, pull request stack and alerts in Baton, then a merge">
-            <source src="assets/video/baton-promo.mp4" type="video/mp4" />
-            <track kind="captions" srclang="en" label="English" src="assets/video/baton-promo.en.vtt" />
+          <video controls playsinline preload="none" width="1920" height="1080" poster="assets/video/pitstack-promo-poster.jpg"
+            aria-label="Pitstack product video: a Claude Code session parked with /task, its handoff, pull request stack and alerts in Pitstack, then a merge">
+            <source src="assets/video/pitstack-promo.mp4" type="video/mp4" />
+            <track kind="captions" srclang="en" label="English" src="assets/video/pitstack-promo.en.vtt" />
           </video>
         </figure>
       </section>
@@ -214,7 +214,7 @@
             <h3>Park work with a real handoff</h3>
             <p>
               Type <code>/task</code> in any Claude Code session. Claude writes down where things stand, what’s next, which files and
-              branches matter, and what’s still open, and files it in Baton linked to that session.
+              branches matter, and what’s still open, and files it in Pitstack linked to that session.
             </p>
             <ul>
               <li>Link a task to several sessions and pull requests</li>
@@ -223,7 +223,7 @@
             </ul>
           </div>
           <button class="shot" data-zoom aria-label="Enlarge screenshot of a task">
-            <img loading="lazy" src="assets/screens/session.png" width="1440" height="900" alt="A Claude session in Baton with a box for sending Claude a message and the recent conversation" />
+            <img loading="lazy" src="assets/screens/session.png" width="1440" height="900" alt="A Claude session in Pitstack with a box for sending Claude a message and the recent conversation" />
           </button>
         </article>
 
@@ -231,7 +231,7 @@
           <div class="feature-text">
             <h3>Your pull requests, stacks included</h3>
             <p>
-              Baton reads your open pull requests and the ones waiting on your review through the GitHub CLI. Stacked PRs are grouped
+              Pitstack reads your open pull requests and the ones waiting on your review through the GitHub CLI. Stacked PRs are grouped
               bottom to top, and a stack only counts as ready when every PR in it is.
             </p>
             <ul>
@@ -255,11 +255,11 @@
             <ul>
               <li>Unread count on the app icon</li>
               <li>Choose exactly which events notify you, and mute repos or PRs</li>
-              <li>Answer from Baton, or jump straight to the session</li>
+              <li>Answer from Pitstack, or jump straight to the session</li>
             </ul>
           </div>
           <button class="shot" data-zoom aria-label="Enlarge screenshot of notifications">
-            <img loading="lazy" src="assets/screens/notifications.png" width="1440" height="900" alt="Notifications in Baton: Claude has a question about refunds, a reviewer requested changes, a PR is ready to merge" />
+            <img loading="lazy" src="assets/screens/notifications.png" width="1440" height="900" alt="Notifications in Pitstack: Claude has a question about refunds, a reviewer requested changes, a PR is ready to merge" />
           </button>
         </article>
 
@@ -280,7 +280,7 @@
           <div class="feature-text">
             <h3>Let Claude take the first pass</h3>
             <p>
-              Describe what needs doing and start a new Claude Code session straight from the task. Baton writes the prompt from your
+              Describe what needs doing and start a new Claude Code session straight from the task. Pitstack writes the prompt from your
               notes, the handoff, and the linked PRs, and links the new session back to the task.
             </p>
             <ul>
@@ -298,7 +298,7 @@
           <div class="feature-text">
             <h3>Approve and merge when it’s green</h3>
             <p>
-              See what’s still blocking a PR, pick the merge method your repo allows, or turn on auto-merge. Baton merges exactly the
+              See what’s still blocking a PR, pick the merge method your repo allows, or turn on auto-merge. Pitstack merges exactly the
               commit you looked at, and won’t merge the middle of a stack.
             </p>
           </div>
@@ -310,7 +310,7 @@
         <div class="extras">
           <div>
             <h4>Message any session</h4>
-            <p>Send Claude a follow-up from Baton. Closed sessions continue in the background and the reply lands back in the session.</p>
+            <p>Send Claude a follow-up from Pitstack. Closed sessions continue in the background and the reply lands back in the session.</p>
           </div>
           <div>
             <h4>Review requests in one tab</h4>
@@ -318,7 +318,7 @@
           </div>
           <div>
             <h4>Stays on your machine</h4>
-            <p>Baton reads Claude Code’s files on your computer and talks to GitHub through your own <code>gh</code> login. It has no server.</p>
+            <p>Pitstack reads Claude Code’s files on your computer and talks to GitHub through your own <code>gh</code> login. It has no server.</p>
           </div>
           <div>
             <h4>Fits the way you work</h4>
@@ -331,16 +331,16 @@
         <h2 class="section-title">Set up in a minute</h2>
         <ol class="steps">
           <li>
-            <h3>Install Baton</h3>
+            <h3>Install Pitstack</h3>
             <p>It finds your Claude Code sessions and your GitHub login on its own. If <code>gh</code> isn’t signed in, run <code>gh auth login</code> once.</p>
           </li>
           <li>
             <h3>Add <code>/task</code> to Claude Code</h3>
-            <p>One click in Settings. Optionally add the hooks that tell Baton when a session is waiting for you.</p>
+            <p>One click in Settings. Optionally add the hooks that tell Pitstack when a session is waiting for you.</p>
           </li>
           <li>
             <h3>Hand off, then pick it back up</h3>
-            <p>Run <code>/task</code> when you stop. Baton keeps the handoff, watches the PRs, and brings you back when something moves.</p>
+            <p>Run <code>/task</code> when you stop. Pitstack keeps the handoff, watches the PRs, and brings you back when something moves.</p>
           </li>
         </ol>
       </section>
@@ -351,30 +351,30 @@
         <ul class="platforms" id="platforms">
           <li data-os="mac" data-arch="arm64">
             <div><strong>macOS</strong><span>Apple silicon (M1 and later)</span></div>
-            <a class="dl" data-file="Baton-mac-arm64.dmg" href="#">Download .dmg</a>
+            <a class="dl" data-file="Pitstack-mac-arm64.dmg" href="#">Download .dmg</a>
           </li>
           <li data-os="mac" data-arch="x64">
             <div><strong>macOS</strong><span>Intel</span></div>
-            <a class="dl" data-file="Baton-mac-x64.dmg" href="#">Download .dmg</a>
+            <a class="dl" data-file="Pitstack-mac-x64.dmg" href="#">Download .dmg</a>
           </li>
           <li data-os="windows">
             <div><strong>Windows</strong><span>10 and 11, 64-bit · beta</span></div>
-            <a class="dl" data-file="Baton-windows-x64-setup.exe" href="#">Download installer</a>
+            <a class="dl" data-file="Pitstack-windows-x64-setup.exe" href="#">Download installer</a>
           </li>
           <li data-os="linux">
             <div><strong>Linux</strong><span>AppImage, any distribution · beta</span></div>
-            <a class="dl" data-file="Baton-linux-x86_64.AppImage" href="#">Download AppImage</a>
+            <a class="dl" data-file="Pitstack-linux-x86_64.AppImage" href="#">Download AppImage</a>
           </li>
           <li data-os="linux">
             <div><strong>Linux</strong><span>Debian and Ubuntu · beta</span></div>
-            <a class="dl" data-file="Baton-linux-amd64.deb" href="#">Download .deb</a>
+            <a class="dl" data-file="Pitstack-linux-amd64.deb" href="#">Download .deb</a>
           </li>
         </ul>
         <div class="needs">
           <p><strong>You’ll need</strong> Claude Code, and the GitHub CLI signed in (<code>gh auth login</code>) for the pull request features.</p>
           <p>
-            <strong>First launch on macOS:</strong> builds aren’t notarized yet, so right-click Baton in Applications and choose Open.
-            <a id="all-releases" href="https://github.com/noras-salman/baton/releases">Release notes and older versions</a>
+            <strong>First launch on macOS:</strong> builds aren’t notarized yet, so right-click Pitstack in Applications and choose Open.
+            <a id="all-releases" href="https://github.com/noras-salman/pitstack/releases">Release notes and older versions</a>
           </p>
         </div>
       </section>
@@ -382,20 +382,20 @@
       <section class="faq" aria-labelledby="faq-title">
         <h2 class="section-title" id="faq-title">Questions</h2>
         <details>
-          <summary>Does Baton send my code or conversations anywhere?</summary>
+          <summary>Does Pitstack send my code or conversations anywhere?</summary>
           <p>
-            No. It reads Claude Code’s session files on your computer (<code>~/.claude</code>) and stores tasks in <code>~/.baton</code>.
-            Pull request data comes from GitHub through your own <code>gh</code> login. There’s no Baton server or account.
+            No. It reads Claude Code’s session files on your computer (<code>~/.claude</code>) and stores tasks in <code>~/.pitstack</code>.
+            Pull request data comes from GitHub through your own <code>gh</code> login. There’s no Pitstack server or account.
           </p>
         </details>
         <details>
           <summary>Do I need to log in to anything?</summary>
-          <p>No. Baton uses the Claude Code and GitHub CLI logins already on your machine. Opening a session runs <code>claude</code> exactly as you would.</p>
+          <p>No. Pitstack uses the Claude Code and GitHub CLI logins already on your machine. Opening a session runs <code>claude</code> exactly as you would.</p>
         </details>
         <details>
           <summary>Does it work with the Claude Code extension for VS Code?</summary>
           <p>
-            Yes. Sessions from VS Code show up like any other, and Baton can open a session or start a new one in the VS Code Claude
+            Yes. Sessions from VS Code show up like any other, and Pitstack can open a session or start a new one in the VS Code Claude
             panel. Terminal and iTerm work too.
           </p>
         </details>
@@ -408,8 +408,8 @@
           </p>
         </details>
         <details>
-          <summary>Why does macOS say it can’t check Baton for malicious software?</summary>
-          <p>Baton isn’t notarized by Apple yet. Right-click the app in Applications, choose Open, and confirm once. After that it opens normally.</p>
+          <summary>Why does macOS say it can’t check Pitstack for malicious software?</summary>
+          <p>Pitstack isn’t notarized by Apple yet. Right-click the app in Applications, choose Open, and confirm once. After that it opens normally.</p>
         </details>
         <details>
           <summary>How well does it work on Windows and Linux?</summary>
@@ -423,12 +423,12 @@
     </main>
 
     <footer class="footer">
-      <div class="footer-brand"><img src="assets/icon.png" alt="" width="28" height="28" /> Baton</div>
-      <p>Open source under the <a href="https://github.com/noras-salman/baton/blob/main/LICENSE">MIT license</a>. An independent project, not affiliated with or endorsed by Anthropic. Claude and Claude Code are trademarks of Anthropic.</p>
+      <div class="footer-brand"><img src="assets/icon.png" alt="" width="28" height="28" /> Pitstack</div>
+      <p>Open source under the <a href="https://github.com/noras-salman/pitstack/blob/main/LICENSE">MIT license</a>. An independent project, not affiliated with or endorsed by Anthropic. Claude and Claude Code are trademarks of Anthropic.</p>
       <nav aria-label="Footer">
-        <a href="https://github.com/noras-salman/baton">Source</a>
-        <a href="https://github.com/noras-salman/baton/releases">Releases</a>
-        <a href="https://github.com/noras-salman/baton/issues">Report a problem</a>
+        <a href="https://github.com/noras-salman/pitstack">Source</a>
+        <a href="https://github.com/noras-salman/pitstack/releases">Releases</a>
+        <a href="https://github.com/noras-salman/pitstack/issues">Report a problem</a>
       </nav>
     </footer>
 

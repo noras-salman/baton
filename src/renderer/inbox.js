@@ -78,7 +78,7 @@ function slackUnavailable(s) {
             {},
             s.state === 'needs-auth'
               ? 'Claude Code found Slack but its sign-in expired. Reconnect it, then check again.'
-              : 'Baton reads Slack through Claude Code, so there’s no Slack key to set up here. Connect Slack once in claude.ai (Settings → Connectors → Slack), or add a Slack MCP server to Claude Code, then check again.',
+              : 'Pitstack reads Slack through Claude Code, so there’s no Slack key to set up here. Connect Slack once in claude.ai (Settings → Connectors → Slack), or add a Slack MCP server to Claude Code, then check again.',
           ),
           h('button', { class: 'btn', style: 'margin-top:12px', onclick: () => api.slackDetect().then((v) => ((state.slack = v), render())) }, 'Check again'),
         ],
@@ -105,7 +105,7 @@ function slackList(list) {
   const q = state.search.trim().toLowerCase();
   const items = s.items.filter((i) => !q || [i.from, i.channel, i.text, i.why].join(' ').toLowerCase().includes(q));
   if (!items.length) {
-    list.append(h('div', { class: 'empty' }, s.lastRunAt ? 'Nothing in Slack needs you right now.' : 'The first check runs shortly after Baton starts.'));
+    list.append(h('div', { class: 'empty' }, s.lastRunAt ? 'Nothing in Slack needs you right now.' : 'The first check runs shortly after Pitstack starts.'));
     return;
   }
   for (const [status, label] of GROUPS) {
@@ -161,7 +161,7 @@ function slackDetail() {
         'div',
         { style: 'max-width:420px' },
         h('div', { class: 'slack-empty-title' }, 'Slack inbox'),
-        h('div', {}, 'Every few minutes Baton asks your Claude Code to look through Slack for DMs, mentions and thread replies that need you. It only reads; it never sends anything.'),
+        h('div', {}, 'Every few minutes Pitstack asks your Claude Code to look through Slack for DMs, mentions and thread replies that need you. It only reads; it never sends anything.'),
         s?.available ? h('div', { class: 'toggle-hint', style: 'margin-top:10px' }, 'Change how often it checks in Settings → Slack inbox.') : null,
       ),
     );

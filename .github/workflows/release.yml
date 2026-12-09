@@ -1,4 +1,4 @@
-# Builds Baton for macOS, Windows and Linux and publishes them to a GitHub release.
+# Builds Pitstack for macOS, Windows and Linux and publishes them to a GitHub release.
 # Runs when you push a version tag (git tag v0.8.0 && git push origin v0.8.0) or by hand.
 name: Release
 
@@ -36,7 +36,7 @@ jobs:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
       - uses: actions/upload-artifact@v4
         with:
-          name: baton-${{ matrix.os }}
+          name: pitstack-${{ matrix.os }}
           path: |
             dist/*.dmg
             dist/*.exe
@@ -63,5 +63,5 @@ jobs:
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" out/* --clobber
           else
-            gh release create "$TAG" out/* --title "Baton ${TAG#v}" --generate-notes
+            gh release create "$TAG" out/* --title "Pitstack ${TAG#v}" --generate-notes
           fi

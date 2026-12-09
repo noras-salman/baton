@@ -1,14 +1,14 @@
 {
-  "name": "baton",
-  "version": "0.10.3",
+  "name": "pitstack",
+  "version": "0.11.0",
   "description": "Park pending work from Claude Code sessions as tasks, linked to sessions and GitHub PRs.",
   "main": "src/main.js",
   "bin": {
-    "baton": "bin/baton.js"
+    "pitstack": "bin/pitstack.js"
   },
   "scripts": {
     "start": "env -u ELECTRON_RUN_AS_NODE electron .",
-    "install-skill": "node bin/baton.js install-skill",
+    "install-skill": "node bin/pitstack.js install-skill",
     "dist": "electron-builder --mac dmg --arm64",
     "postdist": "rm -rf dist/mac-arm64"
   },
@@ -18,10 +18,10 @@
     "electron": "^45.3.3",
     "electron-builder": "^26.18.0"
   },
-  "productName": "Baton",
+  "productName": "Pitstack",
   "build": {
-    "appId": "app.baton.tasks",
-    "productName": "Baton",
+    "appId": "app.pitstack.tasks",
+    "productName": "Pitstack",
     "directories": {
       "output": "dist",
       "buildResources": "build"
@@ -52,10 +52,10 @@
       ],
       "icon": "build/icon.png",
       "hardenedRuntime": false,
-      "artifactName": "Baton-mac-${arch}.${ext}"
+      "artifactName": "Pitstack-mac-${arch}.${ext}"
     },
     "dmg": {
-      "title": "Baton"
+      "title": "Pitstack"
     },
     "electronFuses": {
       "runAsNode": false,
@@ -72,12 +72,12 @@
         }
       ],
       "icon": "build/icon.png",
-      "artifactName": "Baton-windows-${arch}-setup.${ext}"
+      "artifactName": "Pitstack-windows-${arch}-setup.${ext}"
     },
     "nsis": {
       "oneClick": true,
       "perMachine": false,
-      "shortcutName": "Baton"
+      "shortcutName": "Pitstack"
     },
     "linux": {
       "target": [
@@ -96,19 +96,19 @@
       ],
       "icon": "build/icon.png",
       "category": "Development",
-      "executableName": "baton",
-      "maintainer": "Baton <noras-salman@users.noreply.github.com>",
+      "executableName": "pitstack",
+      "maintainer": "Pitstack <noras-salman@users.noreply.github.com>",
       "synopsis": "Tasks, PRs and Claude Code sessions in one place",
-      "artifactName": "Baton-linux-${arch}.${ext}"
+      "artifactName": "Pitstack-linux-${arch}.${ext}"
     }
   },
   "author": {
-    "name": "Baton",
+    "name": "Pitstack",
     "email": "noras-salman@users.noreply.github.com"
   },
-  "homepage": "https://noras-salman.github.io/baton/",
+  "homepage": "https://noras-salman.github.io/pitstack/",
   "repository": {
     "type": "git",
-    "url": "https://github.com/noras-salman/baton.git"
+    "url": "https://github.com/noras-salman/pitstack.git"
   }
 }

@@ -1,6 +1,6 @@
 /* global api, state, h, $, md, toast, ago, home, folder, render, renderList, renderListHead, select, card,
    recentFolders, avatar, openNewTask, sessionById, loadSessions, isEditing */
-// Claude sessions driven from Baton: start one in a folder, watch it work, answer its
+// Claude sessions driven from Pitstack: start one in a folder, watch it work, answer its
 // questions and permission prompts, and keep talking to it.
 
 state.liveRuns = {}; // runId -> summary (no items)
@@ -28,7 +28,7 @@ function openLiveRun(id) {
   select(id);
 }
 
-async function continueInBaton(sessionId, cwd) {
+async function continueInPitstack(sessionId, cwd) {
   const existing = liveRunFor(sessionId);
   if (existing) return openLiveRun(existing.id);
   try {
@@ -64,7 +64,7 @@ function liveList(list) {
     ),
   );
   if (!runs.length) {
-    list.append(h('div', { class: 'empty' }, 'Sessions you start or continue in Baton show up here while they run.'));
+    list.append(h('div', { class: 'empty' }, 'Sessions you start or continue in Pitstack show up here while they run.'));
     return;
   }
   for (const r of runs) {
@@ -118,7 +118,7 @@ function liveDetail() {
       shownHistory = true;
     }
     if (item.type !== 'history' && shownHistory === true) {
-      feed.append(h('div', { class: 'live-divider' }, 'Continued in Baton'));
+      feed.append(h('div', { class: 'live-divider' }, 'Continued in Pitstack'));
       shownHistory = 'done';
     }
     feed.append(renderLiveItem(run, item));
@@ -643,7 +643,7 @@ function newSessionForm() {
               'div',
               { class: 'sess-row' },
               h('div', { class: 'grow' }, h('div', { class: 't' }, s.title), h('div', { class: 'm' }, h('span', {}, folder(s.cwd)), h('span', {}, ago(s.modifiedAt)))),
-              h('button', { class: 'btn small', onclick: () => continueInBaton(s.id, s.cwd) }, 'Continue here'),
+              h('button', { class: 'btn small', onclick: () => continueInPitstack(s.id, s.cwd) }, 'Continue here'),
             ),
           ),
         )

@@ -1,7 +1,7 @@
 // Captures the landing-page screenshots from the demo data (no real accounts involved).
 //
-//   node scripts/demo/make-demo.js /tmp/baton-demo
-//   BATON_HOME=/tmp/baton-demo/baton CLAUDE_CONFIG_DIR=/tmp/baton-demo/claude BATON_OFFLINE=1 \
+//   node scripts/demo/make-demo.js /tmp/pitstack-demo
+//   PITSTACK_HOME=/tmp/pitstack-demo/pitstack CLAUDE_CONFIG_DIR=/tmp/pitstack-demo/claude PITSTACK_OFFLINE=1 \
 //     npx electron scripts/demo/screenshots.js docs/assets/screens
 const { app } = require('electron');
 const fs = require('fs');
@@ -11,7 +11,7 @@ const path = require('path');
 const outDir = path.resolve(process.argv[2] || 'docs/assets/screens');
 fs.mkdirSync(outDir, { recursive: true });
 // A throwaway profile so saved UI preferences (filters, pane widths) start from defaults.
-app.setPath('userData', fs.mkdtempSync(path.join(os.tmpdir(), 'baton-shots-')));
+app.setPath('userData', fs.mkdtempSync(path.join(os.tmpdir(), 'pitstack-shots-')));
 
 const clickView = (v) => `document.querySelector('[data-view=${v}]').click();`;
 const pick = (text) => `[...document.querySelectorAll('#list .item')].find((i) => i.textContent.includes(${JSON.stringify(text)})).click();`;

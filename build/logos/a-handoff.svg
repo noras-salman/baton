@@ -2,7 +2,7 @@
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="0.9" y2="1"><stop offset="0" stop-color="#1f2536"/><stop offset="1" stop-color="#0a0c12"/></linearGradient>
     <radialGradient id="halo" cx="0.5" cy="0.5" r="0.5"><stop offset="0" stop-color="#ff8a5c" stop-opacity="0.55"/><stop offset="1" stop-color="#ff8a5c" stop-opacity="0"/></radialGradient>
-    <linearGradient id="baton" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffd2b8"/><stop offset="0.45" stop-color="#f08a5d"/><stop offset="1" stop-color="#b8482a"/></linearGradient>
+    <linearGradient id="pitstack" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffd2b8"/><stop offset="0.45" stop-color="#f08a5d"/><stop offset="1" stop-color="#b8482a"/></linearGradient>
     <linearGradient id="laneL" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#5b6b8f" stop-opacity="0"/><stop offset="1" stop-color="#8ea2d0"/></linearGradient>
     <linearGradient id="laneR" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#4fbf7f"/><stop offset="1" stop-color="#4fbf7f" stop-opacity="0"/></linearGradient>
     <clipPath id="sq"><rect x="100" y="100" width="824" height="824" rx="185"/></clipPath>
@@ -14,7 +14,7 @@
     <path d="M554 584 C 644 554, 764 464, 874 264" fill="none" stroke="url(#laneR)" stroke-width="54" stroke-linecap="round"/>
   </g>
   <g transform="rotate(-35 512 512)">
-    <rect x="262" y="468" width="500" height="88" rx="44" fill="url(#baton)"/>
+    <rect x="262" y="468" width="500" height="88" rx="44" fill="url(#pitstack)"/>
     <rect x="372" y="468" width="20" height="88" fill="#4a1c0e" opacity="0.35"/>
     <rect x="632" y="468" width="20" height="88" fill="#4a1c0e" opacity="0.35"/>
     <rect x="292" y="481" width="440" height="16" rx="8" fill="#fff" opacity="0.35"/>

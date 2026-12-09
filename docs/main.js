@@ -1,6 +1,6 @@
 // Download links, OS detection, the one-time relay animation, and screenshot zoom.
 (function () {
-  const RELEASES = 'https://github.com/noras-salman/baton/releases/latest/download/';
+  const RELEASES = 'https://github.com/noras-salman/pitstack/releases/latest/download/';
 
   // Every download points at the newest release; file names never change between versions.
   document.querySelectorAll('.dl').forEach((a) => (a.href = RELEASES + a.dataset.file));

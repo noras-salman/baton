@@ -1,10 +1,10 @@
 #!/usr/bin/env node
-// baton CLI — lets a running Claude Code session file a task linked to itself.
+// pitstack CLI — lets a running Claude Code session file a task linked to itself.
 //
-//   baton add --title "..." [--session <id>]... [--pr <url>]... [--context "..."] [--priority high]
+//   pitstack add --title "..." [--session <id>]... [--pr <url>]... [--context "..."] [--priority high]
 //              (context/summary is read from stdin if piped)
-//   baton list
-//   baton install-skill      # installs the /task skill into ~/.claude/skills/task
+//   pitstack list
+//   pitstack install-skill      # installs the /task skill into ~/.claude/skills/task
 const fs = require('fs');
 const path = require('path');
 const store = require('../lib/store');
@@ -111,6 +111,6 @@ switch (args._[0]) {
     cmdInstallSkill();
     break;
   default:
-    console.log('usage: baton add --title "..." [--session id]... [--pr url]... [--context "..."] [--priority high]\n       baton list\n       baton install-skill');
+    console.log('usage: pitstack add --title "..." [--session id]... [--pr url]... [--context "..."] [--priority high]\n       pitstack list\n       pitstack install-skill');
     process.exit(args._[0] ? 1 : 0);
 }

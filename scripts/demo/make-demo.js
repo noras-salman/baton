@@ -1,8 +1,8 @@
 #!/usr/bin/env node
-// Builds a fully fictional Baton + Claude Code setup for screenshots and demos.
+// Builds a fully fictional Pitstack + Claude Code setup for screenshots and demos.
 //
 //   node scripts/demo/make-demo.js <dir>
-//   BATON_HOME=<dir>/baton CLAUDE_CONFIG_DIR=<dir>/claude BATON_OFFLINE=1 npm start
+//   PITSTACK_HOME=<dir>/pitstack CLAUDE_CONFIG_DIR=<dir>/claude PITSTACK_OFFLINE=1 npm start
 //
 // Nothing here comes from a real account: repo "acme/rocket", teammates @maya,
 // @devon, @priya, and the conversations are all made up.
@@ -10,15 +10,15 @@ const fs = require('fs');
 const path = require('path');
 const { execSync } = require('child_process');
 
-const root = path.resolve(process.argv[2] || '/tmp/baton-demo');
+const root = path.resolve(process.argv[2] || '/tmp/pitstack-demo');
 const claudeDir = path.join(root, 'claude');
-const batonDir = path.join(root, 'baton');
+const pitstackDir = path.join(root, 'pitstack');
 fs.rmSync(root, { recursive: true, force: true });
 fs.mkdirSync(path.join(claudeDir, 'sessions'), { recursive: true });
-fs.mkdirSync(batonDir, { recursive: true });
+fs.mkdirSync(pitstackDir, { recursive: true });
 
 // Keep lib/* pointed at the demo dirs.
-process.env.BATON_HOME = batonDir;
+process.env.PITSTACK_HOME = pitstackDir;
 process.env.CLAUDE_CONFIG_DIR = claudeDir;
 const prs = require('../../lib/prs');
 
@@ -174,10 +174,10 @@ const review = [
   base({ number: 136, author: 'priya', title: 'Move feature flags to the config service', branch: 'flags/config-service', base: 'main', updatedAt: ago(60 * 20), draft: true, reviewDecision: 'REVIEW_REQUIRED' }),
 ];
 const prData = prs.annotate({ viewer: ME, mine, review, fetchedAt: new Date().toISOString() });
-fs.writeFileSync(path.join(batonDir, 'prs-cache.json'), JSON.stringify(prData));
+fs.writeFileSync(path.join(pitstackDir, 'prs-cache.json'), JSON.stringify(prData));
 
 fs.writeFileSync(
-  path.join(batonDir, 'demo-conversations.json'),
+  path.join(pitstackDir, 'demo-conversations.json'),
   JSON.stringify({
     [pr(142)]: {
       url: pr(142),
@@ -213,7 +213,7 @@ fs.writeFileSync(
 const run = (n, job) => `https://github.com/${REPO}/actions/runs/${n}/job/${job}`;
 const check = (name, bucket, extra = {}) => ({ name, workflow: 'CI', bucket, state: bucket.toUpperCase(), description: '', startedAt: ago(14), completedAt: ago(9), ...extra });
 fs.writeFileSync(
-  path.join(batonDir, 'demo-checks.json'),
+  path.join(pitstackDir, 'demo-checks.json'),
   JSON.stringify({
     [pr(133)]: {
       url: pr(133),
@@ -293,7 +293,7 @@ const tasks = [
   task({ id: 't-ratelimit', title: 'Rate-limit the public API', status: 'todo', priority: 'low', age: 60 * 30, notes: '100 requests per minute per key; return `Retry-After`.' }),
   task({ id: 't-guide', title: 'Write the Node 22 upgrade notes', status: 'done', age: 60 * 50 }),
 ];
-fs.writeFileSync(path.join(batonDir, 'tasks.json'), JSON.stringify({ version: 1, tasks }, null, 2));
+fs.writeFileSync(path.join(pitstackDir, 'tasks.json'), JSON.stringify({ version: 1, tasks }, null, 2));
 
 // ---- Notifications ---------------------------------------------------------------------
 const notes = [
@@ -305,10 +305,10 @@ const notes = [
   { kind: 'ci', url: pr(133), link: `${pr(133)}/checks`, repo: REPO, number: 133, prTitle: mine[5].title, prUrls: [pr(133)], title: 'Checks failing on rocket#133', body: mine[5].title, minutes: 60 * 26, read: true },
 ];
 fs.writeFileSync(
-  path.join(batonDir, 'notifications.json'),
+  path.join(pitstackDir, 'notifications.json'),
   JSON.stringify({ version: 1, items: notes.map(({ minutes, read, ...n }, i) => ({ id: `n${i}`, createdAt: ago(minutes), read: Boolean(read), ...n })) }),
 );
-fs.writeFileSync(path.join(batonDir, 'settings.json'), JSON.stringify({ notify: { banners: false }, defaultFolder: CWD, loginItemConfigured: true, notificationsIntroduced: true }));
+fs.writeFileSync(path.join(pitstackDir, 'settings.json'), JSON.stringify({ notify: { banners: false }, defaultFolder: CWD, loginItemConfigured: true, notificationsIntroduced: true }));
 
 console.log(`Demo data written to ${root}`);
-console.log(`  BATON_HOME=${batonDir} CLAUDE_CONFIG_DIR=${claudeDir} BATON_OFFLINE=1 npm start`);
+console.log(`  PITSTACK_HOME=${pitstackDir} CLAUDE_CONFIG_DIR=${claudeDir} PITSTACK_OFFLINE=1 npm start`);

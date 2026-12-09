@@ -1,5 +1,5 @@
-/* Baton landing page.
-   Light, cool "track" page; one dark night-stadium hero; coral only on the baton and the
+/* Pitstack landing page.
+   Light, cool "track" page; one dark night-stadium hero; coral only on the handoff token and the
    main download button; green only for "ready". */
 :root {
   --track: #e8ebf0;
@@ -153,7 +153,7 @@ h1 {
   max-width: 100%;
 }
 .token-ready { background: rgba(63, 184, 119, 0.16); border-color: rgba(63, 184, 119, 0.5); color: #7fe0a8; }
-.baton {
+.pitstack {
   position: absolute;
   width: 58px;
   height: 58px;
@@ -168,7 +168,7 @@ h1 {
   .relay.go .lane-1 .token { animation: token-in 0.5s 0.2s ease-out forwards; }
   .relay.go .lane-2 .token { animation: token-in 0.5s 1.25s ease-out forwards; }
   .relay.go .lane-3 .token { animation: token-in 0.5s 2.3s ease-out forwards; }
-  .relay.go .baton { animation: hand-off 2.7s 0.35s cubic-bezier(0.65, 0, 0.35, 1) both; }
+  .relay.go .pitstack { animation: hand-off 2.7s 0.35s cubic-bezier(0.65, 0, 0.35, 1) both; }
   .relay.go .lane-1 { animation: lane-lit 0.9s 0.2s ease-out; }
   .relay.go .lane-2 { animation: lane-lit 0.9s 1.25s ease-out; }
   .relay.go .lane-3 { animation: lane-lit 1.4s 2.3s ease-out; }
@@ -178,7 +178,7 @@ h1 {
   0% { border-color: rgba(255, 155, 110, 0.75); background: rgba(255, 155, 110, 0.08); }
   100% { border-color: rgba(255, 255, 255, 0.1); background: rgba(255, 255, 255, 0.035); }
 }
-/* baton passes from lane 1, to lane 2, to lane 3 (72px per lane) */
+/* the token passes from lane 1, to lane 2, to lane 3 (72px per lane) */
 @keyframes hand-off {
   0% { transform: translate(-40px, 0) rotate(-35deg); opacity: 0; }
   12% { opacity: 1; }
@@ -189,7 +189,7 @@ h1 {
   100% { transform: translate(0, 144px) rotate(-12deg); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .baton { transform: translate(0, 144px) rotate(-12deg); }
+  .pitstack { transform: translate(0, 144px) rotate(-12deg); }
 }
 
 .hero-shot {
@@ -442,7 +442,7 @@ h1 {
   body { font-size: 16px; }
   .nav-links a:not(:last-child) { display: none; }
   .lane { grid-template-columns: 1fr; height: auto; padding: 10px 12px; gap: 6px; }
-  .baton { display: none; }
+  .pitstack { display: none; }
   .extras { grid-template-columns: 1fr; }
   .platforms li { flex-direction: column; align-items: flex-start; }
   .footer { grid-template-columns: 1fr; }
