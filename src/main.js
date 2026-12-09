@@ -408,18 +408,22 @@ function drainInbox() {
 // BATON_OFFLINE=1: never call GitHub; serve cached/demo data (used for screenshots and demos).
 const OFFLINE = process.env.BATON_OFFLINE === '1';
 
+let prRecheck = null;
 async function pollPRs() {
   if (OFFLINE) return send('prs:updated', { data: prData, error: '' });
   if (prInflight) return prInflight;
   prInflight = (async () => {
     try {
-      const data = prs.annotate(await github.fetchPRs());
+      const data = prs.annotate(prs.carryMergeable(prData, await github.fetchPRs()));
       const { notes, state } = prs.diff(readJSON(PR_STATE, {}), data);
       writeJSON(PR_STATE, state);
       writeJSON(PR_CACHE, data);
       prData = data;
       prError = '';
       deliver(notes);
+      // GitHub computes unknown mergeability once asked; look again shortly instead of in 3 minutes.
+      const unknown = [...data.mine, ...data.review].some((p) => p.mergeable === 'UNKNOWN');
+      if (unknown && !prRecheck) prRecheck = setTimeout(() => ((prRecheck = null), pollPRs()), 45 * 1000);
     } catch (e) {
       prError = e.message;
     } finally {

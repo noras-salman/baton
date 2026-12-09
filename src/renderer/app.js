@@ -466,6 +466,7 @@ function prStatusPills(p, { compact } = {}) {
   if (p.awaitingReply && isMine(p)) out.push(h('span', { class: 'pill bad', title: 'Unresolved threads where someone else spoke last' }, `💬 ${p.awaitingReply} to address`));
   else if (p.unresolvedThreads) out.push(h('span', { class: 'pill wait' }, `💬 ${p.unresolvedThreads}`));
   if (p.mergeable === 'CONFLICTING') out.push(h('span', { class: 'pill bad' }, 'conflicts'));
+  else if (p.mergeable === 'UNKNOWN') out.push(h('span', { class: 'pill wait', title: 'GitHub is still working out whether this PR merges cleanly. Checking again shortly.' }, 'checking conflicts…'));
   return out;
 }
 
@@ -1756,7 +1757,7 @@ function mergeChecks(p) {
     [!p.draft, 'Not a draft', 'Draft'],
     [p.reviewDecision === 'APPROVED' || p.reviewDecision == null, p.reviewDecision == null ? 'No review required' : 'Approved', p.reviewDecision === 'CHANGES_REQUESTED' ? 'Changes requested' : 'Not approved yet'],
     [p.checks === 'SUCCESS' || p.checks == null, p.checks == null ? 'No checks' : 'Checks passing', p.checks === 'PENDING' || p.checks === 'EXPECTED' ? 'Checks still running' : 'Checks failing'],
-    [p.mergeable === 'MERGEABLE', 'No conflicts', p.mergeable === 'CONFLICTING' ? 'Has merge conflicts' : 'Mergeability unknown'],
+    [p.mergeable === 'MERGEABLE', 'No conflicts', p.mergeable === 'CONFLICTING' ? 'Has merge conflicts' : 'GitHub is still checking for conflicts'],
     [!p.unresolvedThreads, 'No unresolved threads', `${p.unresolvedThreads} unresolved thread${p.unresolvedThreads > 1 ? 's' : ''}`],
   ];
 }
