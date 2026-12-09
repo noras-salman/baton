@@ -34,34 +34,18 @@ jobs:
         run: npx electron-builder ${{ matrix.args }} --publish never
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
-      - uses: actions/upload-artifact@v4
-        with:
-          name: pitstack-${{ matrix.os }}
-          path: |
-            dist/*.dmg
-            dist/*.exe
-            dist/*.AppImage
-            dist/*.deb
-          if-no-files-found: error
-
-  release:
-    needs: build
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with:
-          path: out
-          merge-multiple: true
-      - name: Publish release
+      # Each platform publishes its own files, so a slow or unavailable runner (macOS runners
+      # are often short on capacity) doesn't hold back the others. Re-run a failed platform
+      # later and its files are added to the same release.
+      - name: Publish to the release
+        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           TAG="${GITHUB_REF_NAME}"
           if [ "${GITHUB_REF_TYPE}" != "tag" ]; then TAG="v$(node -p "require('./package.json').version")"; fi
-          ls -la out
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" out/* --clobber
-          else
-            gh release create "$TAG" out/* --title "Pitstack ${TAG#v}" --generate-notes
-          fi
+          shopt -s nullglob
+          files=(dist/*.dmg dist/*.exe dist/*.AppImage dist/*.deb)
+          [ ${#files[@]} -gt 0 ] || { echo "no build output"; exit 1; }
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "Pitstack ${TAG#v}" --generate-notes || true
+          gh release upload "$TAG" "${files[@]}" --clobber
